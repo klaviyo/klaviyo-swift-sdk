@@ -41,6 +41,14 @@ struct KlaviyoSwiftEnvironment {
     /// built with an immediate `SleepClock` and a stub `send` closure, or a `SpyRequestQueue`
     /// double to assert lifecycle wiring.
     var requestQueue: any RequestQueueProtocol
+    /// Resolves the App Group defaults named by the `klaviyo_app_group` Info.plist key, where the
+    /// carousel content extension hands off a card tap. Injected so tests can use an isolated suite.
+    var appGroupUserDefaults: () -> UserDefaults? = {
+        guard let appGroup = Bundle.main.object(forInfoDictionaryKey: "klaviyo_app_group") as? String else {
+            return nil
+        }
+        return UserDefaults(suiteName: appGroup)
+    }
 
     static let production: KlaviyoSwiftEnvironment = .init(
         pruneCategory: { categoryIdentifier in

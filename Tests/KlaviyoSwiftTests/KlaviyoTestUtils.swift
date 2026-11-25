@@ -233,12 +233,13 @@ private final class KeyedArchiver: NSKeyedArchiver {
 extension UNNotificationResponse {
     static func with(
         userInfo: [AnyHashable: Any],
-        actionIdentifier: String = UNNotificationDefaultActionIdentifier
+        actionIdentifier: String = UNNotificationDefaultActionIdentifier,
+        requestIdentifier: String = ""
     ) throws -> UNNotificationResponse {
         let content = UNMutableNotificationContent()
         content.userInfo = userInfo
         let request = UNNotificationRequest(
-            identifier: "",
+            identifier: requestIdentifier,
             content: content,
             trigger: nil
         )
