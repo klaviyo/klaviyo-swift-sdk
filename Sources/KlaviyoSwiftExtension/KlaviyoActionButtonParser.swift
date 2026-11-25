@@ -10,11 +10,11 @@ import OSLog
 import UserNotifications
 
 /// Represents a parsed action button definition from a push notification payload.
-struct ActionButtonDefinition {
-    let id: String
-    let action: ActionType
-    let label: String
-    let url: String?
+package struct ActionButtonDefinition {
+    package let id: String
+    package let action: ActionType
+    package let label: String
+    package let url: String?
 }
 
 /// Parses action button definitions from push notification payloads and creates UNNotificationAction instances.
@@ -34,14 +34,14 @@ struct ActionButtonDefinition {
 ///   }
 /// }
 /// ```
-enum KlaviyoActionButtonParser {
+package enum KlaviyoActionButtonParser {
     // MARK: - Public Methods
 
     /// Parses action button definitions from a push notification payload.
     ///
     /// - Parameter userInfo: The notification's userInfo dictionary
     /// - Returns: Array of parsed button definitions, or nil if none found
-    static func parseActionButtons(from userInfo: [AnyHashable: Any]) -> [ActionButtonDefinition]? {
+    package static func parseActionButtons(from userInfo: [AnyHashable: Any]) -> [ActionButtonDefinition]? {
         // Extract body dictionary
         guard let body = userInfo["body"] as? [String: Any],
               let actionButtonsArray = body["action_buttons"] as? [[String: Any]],
@@ -91,7 +91,7 @@ enum KlaviyoActionButtonParser {
     ///
     /// - Parameter definitions: Array of parsed button definitions
     /// - Returns: Array of UNNotificationAction instances
-    static func createActions(from definitions: [ActionButtonDefinition]) -> [UNNotificationAction] {
+    package static func createActions(from definitions: [ActionButtonDefinition]) -> [UNNotificationAction] {
         var actions: [UNNotificationAction] = []
 
         for definition in definitions {

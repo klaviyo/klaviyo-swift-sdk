@@ -6,15 +6,15 @@ import Foundation
 import OSLog
 
 /// A carousel card parsed from a push notification payload.
-struct CarouselCardDefinition: Equatable {
+package struct CarouselCardDefinition: Equatable {
     /// The card's 1-based index in `carousel_cards`, assigned before invalid cards are dropped,
     /// so it matches the position the backend reports on. The payload carries no `position` key.
-    let position: Int
-    let imageURL: URL
-    let title: String?
-    let description: String?
-    let action: ActionType
-    let url: String?
+    package let position: Int
+    package let imageURL: URL
+    package let title: String?
+    package let description: String?
+    package let action: ActionType
+    package let url: String?
 }
 
 /// Parses carousel cards from push notification payloads.
@@ -37,9 +37,13 @@ struct CarouselCardDefinition: Equatable {
 /// ```
 ///
 /// The validation rules match the Android SDK so both platforms drop the same cards.
-enum KlaviyoCarouselParser {
-    static let minimumCards = 2
-    static let maximumCards = 5
+package enum KlaviyoCarouselParser {
+    package static let minimumCards = 2
+    package static let maximumCards = 5
+
+    /// The NSE attaches each card's image as `card-<position>`, so the content extension can match
+    /// attachments back to cards even when other cards' images failed.
+    package static let attachmentIdentifierPrefix = "card-"
 
     /// The only schemes a card's `image_url` may use. Images are only fetched over the network.
     private static let imageSchemes: Set<String> = ["http", "https"]
@@ -56,7 +60,7 @@ enum KlaviyoCarouselParser {
     /// - Parameter userInfo: The notification's userInfo dictionary
     /// - Returns: The valid cards in payload order, or nil unless ``minimumCards`` to
     ///   ``maximumCards`` valid cards remain, in which case the push should render as a standard notification
-    static func parseCards(from userInfo: [AnyHashable: Any]) -> [CarouselCardDefinition]? {
+    package static func parseCards(from userInfo: [AnyHashable: Any]) -> [CarouselCardDefinition]? {
         guard let rawCards = rawCards(in: userInfo) else { return nil }
 
         let cards = rawCards.enumerated().compactMap { index, rawCard in

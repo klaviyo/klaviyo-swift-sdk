@@ -15,9 +15,6 @@ import UserNotifications
 /// The carousel category has no actions. The content extension sets each notification's buttons
 /// itself, because a shared category's actions would be overwritten by whichever carousel arrived last.
 final class KlaviyoCarouselHandler {
-    /// Attachment identifiers are `card-<position>`, so the content extension can match each
-    /// attachment back to its card even when earlier cards failed to download.
-    static let attachmentIdentifierPrefix = "card-"
     static let perRequestTimeout: TimeInterval = 8
     /// Well inside the ~30 seconds iOS gives a notification service extension.
     static let batchDeadline: TimeInterval = 20
@@ -189,7 +186,7 @@ final class KlaviyoCarouselHandler {
             do {
                 try FileManager.default.moveItem(at: file.location, to: fileURL)
                 let attachment = try dependencies.makeAttachment(
-                    Self.attachmentIdentifierPrefix + String(card.position),
+                    KlaviyoCarouselParser.attachmentIdentifierPrefix + String(card.position),
                     fileURL
                 )
                 if !record(attachment, position: card.position) {
