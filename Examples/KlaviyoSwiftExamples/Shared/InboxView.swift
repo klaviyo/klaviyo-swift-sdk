@@ -51,7 +51,12 @@ final class InboxModel: ObservableObject {
     private var latestNotice = 0
 
     /// Reads the unread count and the first page of the current mailbox again.
+    ///
+    /// The cursor goes first: it belongs to the mailbox that issued it, so "Load more" must not use it
+    /// while this read is deciding what the current mailbox's first page is.
     func reload() async {
+        nextCursor = nil
+        hasMore = false
         latestRead += 1
         let request = latestRead
         do {
