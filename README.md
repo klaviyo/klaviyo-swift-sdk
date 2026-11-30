@@ -1223,7 +1223,7 @@ try await inbox.setMessageState(.archived, matching: .where(read: .all, archive:
 try await inbox.setMessageState(.read, matching: .where(read: .unread, archive: .active))
 
 // Un-archive all messages
-return try await mobileInbox.setMessageState(.active, matching: .allMessages)
+try await inbox.setMessageState(.unarchived, matching: .allMessages)
 ```
 
 `resetProfile()` clears the inbox (see [Reset Profile](#reset-profile)). `clearAll()` removes the current company's messages without resetting the profile.
