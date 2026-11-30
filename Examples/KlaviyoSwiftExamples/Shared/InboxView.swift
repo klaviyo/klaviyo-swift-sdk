@@ -15,7 +15,7 @@ import SwiftUI
 /// taps one, your app decides where it goes.
 ///
 /// The calls it shows:
-/// - `fetchPage` walked page by page with a cursor, and `fetchUnreadCount`
+/// - `fetchPage`, one page at a time with a cursor, and `fetchUnreadCount`
 /// - `setMessageState` for one message, and for every message that matches an `InboxFilter`
 /// - `changes`, which also fires for pushes the Notification Service Extension captured
 /// - `trackMessageClick`, kept separate from message state
@@ -38,6 +38,7 @@ final class InboxModel: ObservableObject {
     @Published private(set) var messages: [InboxMessage] = []
     @Published private(set) var unreadCount = 0
     @Published private(set) var pageCount = 0
+    @Published private(set) var hasMore = false
     @Published private(set) var hasLoaded = false
     @Published private(set) var changeSignals = 0
     @Published private(set) var notice: String?
@@ -45,21 +46,24 @@ final class InboxModel: ObservableObject {
     @Published var pageSize = 20
 
     private var inbox: MobileInbox { KlaviyoSDK().mobileInbox }
+    private var nextCursor: InboxCursor?
     private var latestRead = 0
     private var latestNotice = 0
 
-    /// Reads the unread count and every page of the current mailbox again.
+    /// Reads the unread count and the first page of the current mailbox again.
     func reload() async {
         latestRead += 1
         let request = latestRead
         do {
             let count = try await inbox.fetchUnreadCount()
-            let (loaded, pages) = try await fetchAllPages()
+            let page = try await fetchPage(after: nil)
             // A read that finishes after a newer one began is stale
             guard request == latestRead else { return }
             unreadCount = count
-            messages = loaded
-            pageCount = pages
+            messages = page.messages
+            pageCount = 1
+            nextCursor = page.nextCursor
+            hasMore = page.nextCursor != nil
             errorMessage = nil
         } catch {
             guard request == latestRead else { return }
@@ -68,26 +72,37 @@ final class InboxModel: ObservableObject {
         hasLoaded = true
     }
 
-    /// Walks `nextCursor` until the last page. Every page uses the same filters, since a cursor only
-    /// continues the query it came from.
-    private func fetchAllPages() async throws -> ([InboxMessage], Int) {
-        var result: [InboxMessage] = []
-        var pages = 0
-        var cursor: InboxCursor?
-        repeat {
-            let page = try await inbox.fetchPage(
-                InboxQuery(
-                    pageSize: pageSize,
-                    cursor: cursor,
-                    readFilter: mailbox.readFilter,
-                    archiveFilter: mailbox.archiveFilter
-                )
+    /// Reads the page after the ones loaded, from the cursor the last page returned. Like any read, it
+    /// supersedes a read still in flight.
+    func loadMore() async {
+        guard let cursor = nextCursor else { return }
+        latestRead += 1
+        let request = latestRead
+        do {
+            let page = try await fetchPage(after: cursor)
+            guard request == latestRead else { return }
+            messages += page.messages
+            pageCount += 1
+            nextCursor = page.nextCursor
+            hasMore = page.nextCursor != nil
+            errorMessage = nil
+        } catch {
+            guard request == latestRead else { return }
+            errorMessage = "Couldn't load more: \(error)"
+        }
+    }
+
+    /// One page with the current mailbox's filters. A cursor only continues the query it came from, so the
+    /// same filters and page size go with it.
+    private func fetchPage(after cursor: InboxCursor?) async throws -> InboxPage {
+        try await inbox.fetchPage(
+            InboxQuery(
+                pageSize: pageSize,
+                cursor: cursor,
+                readFilter: mailbox.readFilter,
+                archiveFilter: mailbox.archiveFilter
             )
-            result += page.messages
-            pages += 1
-            cursor = page.nextCursor
-        } while cursor != nil && pages < 100
-        return (result, pages)
+        )
     }
 
     /// Reads again whenever the inbox changes, including from the extension. The signal carries no data
@@ -215,6 +230,11 @@ struct InboxView: View {
                             model.open(message)
                             selected = SelectedMessage(message: message)
                         }
+                    }
+                    if model.hasMore {
+                        Button("Load more") { Task { await model.loadMore() } }
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("inbox_load_more_button")
                     }
                 }
                 .listStyle(.plain)
