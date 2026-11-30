@@ -1203,7 +1203,6 @@ For a complete working extension, see the [example `NotificationService.swift`](
 `KlaviyoInboxExtension` is independent of `KlaviyoSwiftExtension`, so an existing rich push extension keeps working unchanged; add the capture call alongside it as shown above.
 
 > ⚠️ **Important**: Capture is best-effort. A push is not captured when:
-> - It was sent without `mutable-content: 1`. The system shows the alert but never runs your extension.
 > - The user has not allowed notifications for your app. The system does not run the extension in that case.
 > - The App Group is missing or misconfigured (no `klaviyo_app_group` entry in the Info.plist of both targets, or the group is not enabled on both). Capture does nothing and the inbox stays empty.
 > - It has no valid send timestamp in its tracking data.
