@@ -1176,9 +1176,9 @@ Mobile Inbox has no register call. Link the products and call capture from your 
 await KlaviyoInboxExtensionSDK.capture(userInfo: request.content.userInfo)
 ```
 
-For a complete working extension, see the [example `NotificationService.swift`](Examples/KlaviyoSwiftExamples/SPMExample/NotificationServiceExtension/NotificationService.swift).
+For a runnable reference, see the example [NotificationService.swift](Examples/KlaviyoSwiftExamples/SPMExample/NotificationServiceExtension/NotificationService.swift).
 
-`KlaviyoInboxExtension` is independent of `KlaviyoSwiftExtension`, so an existing rich push extension keeps working unchanged; add the capture call alongside it as shown above.
+`KlaviyoInboxExtension` is independent of `KlaviyoSwiftExtension`, so an existing rich push extension keeps working unchanged; add the capture call alongside it.
 
 > ⚠️ **Important**: Capture is best-effort. A push is not captured when:
 > - The user has not allowed notifications for your app. The system does not run the extension in that case.
