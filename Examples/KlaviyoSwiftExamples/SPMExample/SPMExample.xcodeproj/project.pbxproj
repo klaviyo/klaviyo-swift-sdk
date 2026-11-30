@@ -480,7 +480,7 @@
 			);
 			mainGroup = 7CC1C7EF28D74D810073197F;
 			packageReferences = (
-				1E6B74582E819B8B00602827 /* XCLocalSwiftPackageReference "klaviyo-swift-sdk" */,
+				1E6B74582E819B8B00602827 /* XCLocalSwiftPackageReference "../../../../klaviyo-swift-sdk" */,
 			);
 			productRefGroup = 7CC1C7F928D74D810073197F /* Products */;
 			projectDirPath = "";
@@ -1134,7 +1134,7 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		1E6B74582E819B8B00602827 /* XCLocalSwiftPackageReference "klaviyo-swift-sdk" */ = {
+		1E6B74582E819B8B00602827 /* XCLocalSwiftPackageReference "../../../../klaviyo-swift-sdk" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = "../../../../klaviyo-swift-sdk";
 		};
