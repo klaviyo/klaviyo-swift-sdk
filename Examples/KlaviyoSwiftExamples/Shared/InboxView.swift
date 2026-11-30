@@ -227,6 +227,7 @@ struct InboxView: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("Done") { dismiss() }
+                        .accessibilityIdentifier("inbox_done_button")
                 }
                 ToolbarItem(placement: .navigationBarTrailing) { moreMenu }
             }
@@ -454,12 +455,14 @@ private struct InboxDetailView: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("Done") { dismiss() }
+                        .accessibilityIdentifier("inbox_detail_done_button")
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button(message.isArchived ? "Unarchive" : "Archive") {
                         model.set(message.isArchived ? .unarchived : .archived, for: message)
                         dismiss()
                     }
+                    .accessibilityIdentifier("inbox_detail_archive_button")
                 }
             }
         }
@@ -508,6 +511,7 @@ private struct InboxDeveloperView: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("Done") { dismiss() }
+                        .accessibilityIdentifier("inbox_developer_done_button")
                 }
             }
         }
