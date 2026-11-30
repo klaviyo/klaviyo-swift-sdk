@@ -135,7 +135,10 @@ final class InboxModel: ObservableObject {
 
     /// Removes the current company's messages from this device, without resetting the profile.
     func clearAll() {
-        perform { "Removed \(try await self.inbox.clearAll()) message(s)" }
+        perform {
+            let count = try await self.inbox.clearAll()
+            return "Removed \(count) message(s)"
+        }
     }
 
     /// The user opened `message`: record the click, then mark it read. A click never changes message
