@@ -38,11 +38,11 @@ class NotificationService: UNNotificationServiceExtension {
         bestAttemptContent = (request.content.mutableCopy() as? UNMutableNotificationContent)
 
         if let bestAttemptContent = bestAttemptContent {
-            // Optional Mobile Inbox: capture the push first, then continue with rich push handling.
-            // Linking `KlaviyoInboxExtension` is what turns Inbox on. Capture never throws and waits at
-            // most one second for the store. The push needs `mutable-content: 1` to reach this extension.
             let userInfo = request.content.userInfo
             Task {
+                // Optional Mobile Inbox: capture the push first, then continue with rich push handling.
+                // Linking `KlaviyoInboxExtension` is what turns Inbox on. Capture never throws and waits at
+                // most one second for the store.
                 await KlaviyoInboxExtensionSDK.capture(userInfo: userInfo)
                 KlaviyoExtensionSDK.handleNotificationServiceDidReceivedRequest(
                     request: request,
