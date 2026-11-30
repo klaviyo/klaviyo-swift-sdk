@@ -55,6 +55,12 @@
   - [Prerequisites](#prerequisites-2)
   - [Setup](#setup-2)
   - [Unregistering from Geofencing](#unregistering-from-geofencing)
+- [Mobile Inbox](#mobile-inbox)
+  - [Setup](#setup-3)
+  - [Fetching Messages](#fetching-messages)
+  - [Updating Message State](#updating-message-state)
+  - [Observing Changes](#observing-changes)
+  - [Tracking Clicks](#tracking-clicks)
 - [Additional Details](#additional-details)
   - [Sandbox Support](#sandbox-support)
   - [Logging](#logging)
@@ -1151,6 +1157,96 @@ import KlaviyoLocation
 
 KlaviyoSDK().unregisterGeofencing()
 ```
+
+## Mobile Inbox
+
+> Mobile Inbox is available in SDK version [5.7.0](https://github.com/klaviyo/klaviyo-swift-sdk/releases/tag/5.7.0) and higher.
+
+Mobile Inbox keeps the Klaviyo push notifications delivered to a device in an on-device inbox, so your app can show them in its own UI after the notification has left the notification center. The SDK captures each push, stores it locally (up to 100 messages per company, newest kept), and gives you the messages along with read and archived state. The SDK does not provide inbox UI, and it does not open a message's destination for you.
+
+### Setup
+
+Mobile Inbox has no register call. Link the products and call capture from your Notification Service Extension:
+
+1. Complete the Notification Service Extension and App Group setup in [Installation](#installation), including the `klaviyo_app_group` entry in both Info.plist files. Inbox uses the same App Group as badge counts and rich push to share messages between the extension and your app.
+2. Add `KlaviyoInbox` to your app target and `KlaviyoInboxExtension` to your Notification Service Extension target (Swift Package Manager products, or the `KlaviyoInbox` and `KlaviyoInboxExtension` pods).
+3. In your extension's `didReceive`, call `KlaviyoInboxExtensionSDK.capture(userInfo:)` before any other work, and wait for it before calling the content handler:
+
+```swift
+import KlaviyoInboxExtension
+import KlaviyoSwiftExtension
+
+override func didReceive(
+    _ request: UNNotificationRequest,
+    withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
+) {
+    self.contentHandler = contentHandler
+    bestAttemptContent = request.content.mutableCopy() as? UNMutableNotificationContent
+
+    Task {
+        // Never throws, and waits at most one second for the store
+        await KlaviyoInboxExtensionSDK.capture(userInfo: request.content.userInfo)
+
+        if let bestAttemptContent {
+            KlaviyoExtensionSDK.handleNotificationServiceDidReceivedRequest(
+                request: request,
+                bestAttemptContent: bestAttemptContent,
+                contentHandler: contentHandler
+            )
+        }
+    }
+}
+```
+
+> ⚠️ **Important**: The system only runs the extension for pushes sent with `mutable-content: 1`. A push without it is never captured. A push without a valid send timestamp is also not captured.
+
+Reads and state changes cover the company the SDK was initialized with, so they return empty results until `KlaviyoSDK().initialize(with:)` has run.
+
+### Fetching Messages
+
+`KlaviyoSDK().mobileInbox.fetchPage(_:)` returns one page of messages, newest first. By default a page holds unarchived messages, read or unread. Use `InboxQuery` to set the page size (1-100, default 20) or filter by read and archived state, and pass `nextCursor` from one page into the next query to keep paging. `fetchUnreadCount()` returns the count of unread, unarchived messages, which is what an inbox badge shows.
+
+```swift
+import KlaviyoInbox
+import KlaviyoSwift
+
+let inbox = KlaviyoSDK().mobileInbox
+
+// First page of active messages, then the next one
+let page = try await inbox.fetchPage(InboxQuery(pageSize: 20))
+if let cursor = page.nextCursor {
+    let nextPage = try await inbox.fetchPage(InboxQuery(cursor: cursor))
+}
+
+let unread = try await inbox.fetchUnreadCount()
+```
+
+Calls are `async`, safe from the main thread, and throw `InboxError` on failure.
+
+### Updating Message State
+
+Read and archived state are independent, and are stored on the device only. Use `setMessageState(_:for:)` with a message ID or a list of IDs, or `setMessageState(_:matching:)` with an `InboxFilter` to change many messages at once. Bulk calls return how many messages actually changed, and repeating a call returns 0.
+
+```swift
+// One message
+try await inbox.setMessageState(.read, for: message.id)
+
+// Archive every active message
+try await inbox.setMessageState(.archived, matching: .where(read: .all, archive: .active))
+
+// Mark every unread message as read
+try await inbox.setMessageState(.read, matching: .where(read: .unread, archive: .active))
+```
+
+`resetProfile()` clears the inbox (see [Reset Profile](#reset-profile)). `clearAll()` removes the current company's messages without resetting the profile.
+
+### Observing Changes
+
+`mobileInbox.changes` is an `AsyncStream<Void>` that fires when a push is captured, a message's state changes, or messages are cleared, including from the Notification Service Extension. It carries no data: iterate it, then fetch again. A suspended app does not hear changes that happened while it was suspended, so also fetch when your app returns to the foreground.
+
+### Tracking Clicks
+
+When the user taps a message, or one of its buttons, call `trackMessageClick(_:action:)`. It records a **Clicked App Inbox Message** event, and does not mark the message read or open its destination. Navigating to `message.defaultDestination` or `action.destination` stays with your app. The SDK does not mark messages read automatically, so also set message state where it fits your UI.
 
 ## Additional Details
 
