@@ -38,9 +38,12 @@ public struct MobileInbox: Sendable {
         self.dispatchClick = dispatchClick
     }
 
-    /// Fires when the inbox may have changed: a push was captured, a message's state changed, or messages
-    /// were cleared, in this process or in the Notification Service Extension. It carries no data. Fetch
-    /// the page you are showing again.
+    /// Fires when the inbox may have changed: a push was captured, a message's state changed, messages
+    /// were cleared, or the company ID changed, in this process or in the Notification Service Extension.
+    /// It carries no data. Fetch the page you are showing again.
+    ///
+    /// A company switch fires it because reads cover the current company, so the page you are showing
+    /// belongs to the previous one. The SDK only signals. Refreshing the list is up to your app.
     ///
     /// A suspended app does not hear a change that happened while it was suspended, so also fetch again
     /// when your app returns to the foreground.
