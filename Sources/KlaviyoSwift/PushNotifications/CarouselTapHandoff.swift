@@ -20,8 +20,19 @@ import UserNotifications
 struct CarouselCardTap: Equatable {
     /// The card's 1-based index in `carousel_cards`, counted before invalid cards are dropped.
     let position: Int
+    let title: String?
     let action: ActionType?
     let url: URL?
+
+    /// The properties a card tap adds at the top level of `$opened_push`, mirroring the
+    /// `Button *` properties. Absent values are left out rather than sent as null.
+    var eventProperties: [String: Any] {
+        var properties: [String: Any] = ["Card Position": position]
+        properties["Card Title"] = title
+        properties["Card Action"] = action?.displayName()
+        properties["Card Link"] = url?.absoluteString
+        return properties
+    }
 }
 
 /// Reads the card tap the carousel content extension hands off through the App Group.
@@ -63,10 +74,18 @@ extension UNNotificationResponse {
 
         return CarouselCardTap(
             position: position,
+            title: nonBlank(card["title"]),
             action: (card["action"] as? String).flatMap(ActionType.init(rawValue:)),
             url: (card["url"] as? String).flatMap(URL.init(string:))
         )
     }
+}
+
+/// Blank titles count as no title, matching the NSE parser.
+private func nonBlank(_ value: Any?) -> String? {
+    guard let string = value as? String,
+          !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+    return string
 }
 
 extension KlaviyoSDK {
@@ -79,6 +98,20 @@ extension KlaviyoSDK {
     ///
     /// As with a body tap, a deep link goes to `deepLinkHandler` when one is given, and an
     /// `open_url` link always goes through the allowlisted external URL opener.
+    /// Tracks `$opened_push` with the tapped card's properties, then opens the card's link.
+    func handleCarouselCardTap(
+        _ cardTap: CarouselCardTap,
+        properties: [String: Any],
+        deepLinkHandler: ((URL) -> Void)?
+    ) {
+        create(event: Event(
+            name: ._openedPush,
+            properties: properties.merging(cardTap.eventProperties) { _, card in card },
+            priority: .high
+        ))
+        openCarouselCardLink(cardTap, deepLinkHandler: deepLinkHandler)
+    }
+
     func openCarouselCardLink(_ cardTap: CarouselCardTap, deepLinkHandler: ((URL) -> Void)?) {
         guard let url = cardTap.url else { return }
         switch cardTap.action {

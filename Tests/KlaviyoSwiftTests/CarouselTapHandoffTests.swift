@@ -23,10 +23,11 @@ final class CarouselTapHandoffTests: XCTestCase {
         "body": [
             "_k": ["tm": "carousel_tap_test"],
             "carousel_cards": [
-                ["action": "open_app", "image_url": "https://example.com/1.jpg"],
-                ["position": 9, "action": "deep_link", "url": "myapp://card/2", "image_url": "https://example.com/2.jpg"],
+                ["title": "Card 1", "action": "open_app", "image_url": "https://example.com/1.jpg"],
+                ["position": 9, "title": "Card 2", "action": "deep_link", "url": "myapp://card/2",
+                 "image_url": "https://example.com/2.jpg"],
                 ["action": "open_url", "url": "https://example.com/card/3", "image_url": "https://example.com/3.jpg"],
-                ["action": "open_url", "url": "javascript:alert(1)", "image_url": "https://example.com/4.jpg"]
+                ["title": "  ", "action": "open_url", "url": "javascript:alert(1)", "image_url": "https://example.com/4.jpg"]
             ],
             "action_buttons": [
                 ["id": buttonId, "label": "Visit", "action": "open_url", "url": "https://example.com/button"]
@@ -37,6 +38,7 @@ final class CarouselTapHandoffTests: XCTestCase {
 
     private var klaviyo: KlaviyoSDK!
     private var defaults: UserDefaults!
+    private var recordedRequests: () -> [KlaviyoRequest] = { [] }
 
     override func setUpWithError() throws {
         klaviyo = KlaviyoSDK()
@@ -54,7 +56,7 @@ final class CarouselTapHandoffTests: XCTestCase {
         SDKConfigStore.shared.update(KlaviyoConfig(apiKey: TEST_API_KEY))
         IdentityStore.shared.update(ProfileData(anonymousId: environment.uuid().uuidString))
         markSessionInitialized()
-        _ = registerRecordingQueueStore()
+        recordedRequests = registerRecordingQueueStore()
     }
 
     override func tearDown() async throws {
@@ -73,10 +75,12 @@ final class CarouselTapHandoffTests: XCTestCase {
         defaults.set([CarouselTapHandoff.positionKey: position], forKey: CarouselTapHandoff.key(for: requestIdentifier))
     }
 
+    /// Handles the response and returns the `$opened_push` properties it tracked.
+    @discardableResult
     private func handle(
         userInfo: [AnyHashable: Any] = userInfo,
         actionIdentifier: String = UNNotificationDefaultActionIdentifier
-    ) async throws {
+    ) async throws -> [String: Any] {
         let response = try UNNotificationResponse.with(
             userInfo: userInfo,
             actionIdentifier: actionIdentifier,
@@ -85,6 +89,28 @@ final class CarouselTapHandoffTests: XCTestCase {
         let callback = XCTestExpectation(description: "callback is made")
         XCTAssertTrue(klaviyo.handle(notificationResponse: response) { callback.fulfill() })
         await fulfillment(of: [callback], timeout: 1.0)
+        try await waitForConditionOrFail(timeout: 1.0) { [weak self] in self?.openedPushProperties() != nil }
+        return try XCTUnwrap(openedPushProperties())
+    }
+
+    private func openedPushProperties() -> [String: Any]? {
+        recordedRequests().lazy.compactMap { request -> [String: Any]? in
+            guard case let .createEvent(_, payload) = request.endpoint,
+                  payload.data.attributes.metric.data.attributes.name == "$opened_push" else {
+                return nil
+            }
+            return payload.data.attributes.properties.value as? [String: Any]
+        }.last
+    }
+
+    private func assertNoCardProperties(
+        _ properties: [String: Any],
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        for key in ["Card Position", "Card Title", "Card Action", "Card Link"] {
+            XCTAssertNil(properties[key], "\(key) should be absent", file: file, line: line)
+        }
     }
 
     private func expectDeepLink(_ expected: String) -> XCTestExpectation {
@@ -110,9 +136,13 @@ final class CarouselTapHandoffTests: XCTestCase {
         writeHandoff(position: 2)
         let opened = expectDeepLink("myapp://card/2")
 
-        try await handle()
+        let properties = try await handle()
 
         await fulfillment(of: [opened], timeout: 1.0)
+        XCTAssertEqual(properties["Card Position"] as? Int, 2)
+        XCTAssertEqual(properties["Card Title"] as? String, "Card 2")
+        XCTAssertEqual(properties["Card Action"] as? String, "Deep Link")
+        XCTAssertEqual(properties["Card Link"] as? String, "myapp://card/2")
         XCTAssertNil(defaults.dictionary(forKey: handoffKey), "the handoff is deleted once read")
     }
 
@@ -144,35 +174,44 @@ final class CarouselTapHandoffTests: XCTestCase {
             opened.fulfill()
         }
 
-        try await handle()
+        let properties = try await handle()
 
         await fulfillment(of: [opened], timeout: 1.0)
+        XCTAssertEqual(properties["Card Position"] as? Int, 3)
+        XCTAssertNil(properties["Card Title"], "an untitled card sends no Card Title")
+        XCTAssertEqual(properties["Card Action"] as? String, "Open URL")
+        XCTAssertEqual(properties["Card Link"] as? String, "https://example.com/card/3")
     }
 
     func testOpenAppCardOpensNoLink() async throws {
         writeHandoff(position: 1)
         let notOpened = expectNoLinkOpened()
 
-        try await handle()
+        let properties = try await handle()
 
         await fulfillment(of: [notOpened], timeout: 0.3)
+        XCTAssertEqual(properties["Card Action"] as? String, "Open App")
+        XCTAssertNil(properties["Card Link"], "an open_app card has no link")
     }
 
     func testDisallowedSchemeCardIsNotOpened() async throws {
         writeHandoff(position: 4)
         let notOpened = expectNoLinkOpened()
 
-        try await handle()
+        let properties = try await handle()
 
         await fulfillment(of: [notOpened], timeout: 0.3)
+        XCTAssertEqual(properties["Card Position"] as? Int, 4, "the tap is tracked even when the link isn't opened")
+        XCTAssertNil(properties["Card Title"], "a blank title counts as no title")
     }
 
     func testBodyTapWithoutHandoffOpensTopLevelLink() async throws {
         let opened = expectDeepLink("myapp://top-level")
 
-        try await handle()
+        let properties = try await handle()
 
         await fulfillment(of: [opened], timeout: 1.0)
+        assertNoCardProperties(properties)
     }
 
     func testHandoffForAnotherNotificationIsLeftAlone() async throws {
@@ -205,8 +244,10 @@ final class CarouselTapHandoffTests: XCTestCase {
             opened.fulfill()
         }
 
-        try await handle(actionIdentifier: Self.buttonId)
+        let properties = try await handle(actionIdentifier: Self.buttonId)
 
         await fulfillment(of: [opened], timeout: 1.0)
+        XCTAssertEqual(properties["Button Label"] as? String, "Visit")
+        assertNoCardProperties(properties)
     }
 }
