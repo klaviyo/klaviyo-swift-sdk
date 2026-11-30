@@ -50,20 +50,6 @@ Turn **Forms preview** off to end the preview; forms restart with published form
 
 You can also skip the paste. Set the editor's deep link to the example app's `klaviyo://` scheme, for example `klaviyo://preview`, and scan the QR code (or open the copied preview link) on the device. The app's `onOpenURL` passes the link to `KlaviyoSDK().handleFormsPreviewLink(_:)`, which reads the `klaviyo-forms-preview` parameter and starts the preview.
 
-## Mobile Inbox
-
-The example apps include the optional Mobile Inbox. Mobile Inbox has no register call: the app targets link `KlaviyoInbox` and the Notification Service Extension targets link `KlaviyoInboxExtension` (the `KlaviyoInbox` and `KlaviyoInboxExtension` pods in the CocoaPods example). The extension's [NotificationService.swift](./SPMExample/NotificationServiceExtension/NotificationService.swift) calls `KlaviyoInboxExtensionSDK.capture(userInfo:)` before the rich push handling, which is the only code Inbox needs in the extension. The App Group and `klaviyo_app_group` entries are the same ones rich push and badge counts already use.
-
-Tap **Inbox** in the bottom bar of the menu screen to open a validation screen. It is a developer tool for exercising the SDK's Inbox API, not a customer inbox UI, and it never opens a message's destination. It shows:
-
-- The unread count and every page for the current read and archive filters, with an adjustable page size so a few pushes span several pages
-- Per-message read and archive buttons, named for the change a tap makes
-- Bulk actions: **Archive all**, **Read all**, **Unarchive all** and **Clear all**
-- A **Tap** button that records a click without changing the message's state
-- A change-signal counter that also counts pushes the extension captured, and a refresh when the app returns to the foreground
-
-To try it, send a push from Klaviyo with `mutable-content: 1`, allow notifications, then open the screen. `InboxModel` in [InboxView.swift](./Shared/InboxView.swift) has the calls. See the main README's [Mobile Inbox](../../README.md#mobile-inbox) section for setup details and delivery limits.
-
 ## Authors
 
 Klaviyo Mobile Push Team
