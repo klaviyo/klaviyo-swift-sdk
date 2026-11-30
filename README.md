@@ -1198,6 +1198,8 @@ override func didReceive(
 }
 ```
 
+For a complete working extension, see the [example `NotificationService.swift`](Examples/KlaviyoSwiftExamples/SPMExample/NotificationServiceExtension/NotificationService.swift).
+
 `KlaviyoInboxExtension` is independent of `KlaviyoSwiftExtension`, so an existing rich push extension keeps working unchanged; add the capture call alongside it as shown above.
 
 > ⚠️ **Important**: Capture is best-effort. A push is not captured when:
