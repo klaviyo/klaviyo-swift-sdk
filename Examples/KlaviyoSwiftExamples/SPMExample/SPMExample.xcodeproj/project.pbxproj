@@ -480,7 +480,7 @@
 			);
 			mainGroup = 7CC1C7EF28D74D810073197F;
 			packageReferences = (
-				1E6B74582E819B8B00602827 /* XCLocalSwiftPackageReference "../../../../klaviyo-swift-sdk" */,
+				1E6B74582E819B8B00602827 /* XCLocalSwiftPackageReference "klaviyo-swift-sdk" */,
 			);
 			productRefGroup = 7CC1C7F928D74D810073197F /* Products */;
 			projectDirPath = "";
@@ -651,6 +651,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CODE_SIGN_ENTITLEMENTS = NotificationServiceExtension/NotificationServiceExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -677,6 +678,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CODE_SIGN_ENTITLEMENTS = NotificationServiceExtension/NotificationServiceExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -1132,7 +1134,7 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		1E6B74582E819B8B00602827 /* XCLocalSwiftPackageReference "../../../../klaviyo-swift-sdk" */ = {
+		1E6B74582E819B8B00602827 /* XCLocalSwiftPackageReference "klaviyo-swift-sdk" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = "../../../../klaviyo-swift-sdk";
 		};
