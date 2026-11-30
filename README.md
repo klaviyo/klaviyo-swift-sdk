@@ -1198,7 +1198,14 @@ override func didReceive(
 }
 ```
 
-> ⚠️ **Important**: The system only runs the extension for pushes sent with `mutable-content: 1`. A push without it is never captured. A push without a valid send timestamp is also not captured.
+`KlaviyoInboxExtension` is independent of `KlaviyoSwiftExtension`, so an existing rich push extension keeps working unchanged; add the capture call alongside it as shown above.
+
+> ⚠️ **Important**: Capture is best-effort. A push is not captured when:
+> - It was sent without `mutable-content: 1`. The system shows the alert but never runs your extension.
+> - The user has not allowed notifications for your app. The system does not run the extension in that case.
+> - The App Group is missing or misconfigured (no `klaviyo_app_group` entry in the Info.plist of both targets, or the group is not enabled on both). Capture does nothing and the inbox stays empty.
+> - It has no valid send timestamp in its tracking data.
+> - The store write takes longer than one second. The notification is still delivered.
 
 Reads and state changes cover the company the SDK was initialized with, so they return empty results until `KlaviyoSDK().initialize(with:)` has run.
 
