@@ -15,8 +15,9 @@ extension KlaviyoSDKModule {
     /// the SDK is initialized.
     public var mobileInbox: MobileInbox {
         // Reading the inbox is the first point this module runs, so this is where it starts listening for a
-        // profile reset. It is a no-op after the first call.
+        // profile reset and a company change. Both are no-ops after the first call.
         InboxResetObserver.startIfNeeded()
+        InboxCompanyChangeObserver.startIfNeeded()
         return MobileInbox(
             store: InboxStore.shared,
             companyID: {
