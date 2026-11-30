@@ -1170,32 +1170,10 @@ Mobile Inbox has no register call. Link the products and call capture from your 
 
 1. Complete the Notification Service Extension and App Group setup in [Installation](#installation), including the `klaviyo_app_group` entry in both Info.plist files. Inbox uses the same App Group as badge counts and rich push to share messages between the extension and your app.
 2. Add `KlaviyoInbox` to your app target and `KlaviyoInboxExtension` to your Notification Service Extension target (Swift Package Manager products, or the `KlaviyoInbox` and `KlaviyoInboxExtension` pods).
-3. In your extension's `didReceive`, call `KlaviyoInboxExtensionSDK.capture(userInfo:)` before any other work, and wait for it before calling the content handler:
+3. In your extension's `didReceive`, call `KlaviyoInboxExtensionSDK.capture(userInfo:)` (from `import KlaviyoInboxExtension`) before any other work, and wait for it before calling the content handler:
 
 ```swift
-import KlaviyoInboxExtension
-import KlaviyoSwiftExtension
-
-override func didReceive(
-    _ request: UNNotificationRequest,
-    withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
-) {
-    self.contentHandler = contentHandler
-    bestAttemptContent = request.content.mutableCopy() as? UNMutableNotificationContent
-
-    Task {
-        // Never throws, and waits at most one second for the store
-        await KlaviyoInboxExtensionSDK.capture(userInfo: request.content.userInfo)
-
-        if let bestAttemptContent {
-            KlaviyoExtensionSDK.handleNotificationServiceDidReceivedRequest(
-                request: request,
-                bestAttemptContent: bestAttemptContent,
-                contentHandler: contentHandler
-            )
-        }
-    }
-}
+await KlaviyoInboxExtensionSDK.capture(userInfo: request.content.userInfo)
 ```
 
 For a complete working extension, see the [example `NotificationService.swift`](Examples/KlaviyoSwiftExamples/SPMExample/NotificationServiceExtension/NotificationService.swift).
@@ -1205,14 +1183,13 @@ For a complete working extension, see the [example `NotificationService.swift`](
 > ⚠️ **Important**: Capture is best-effort. A push is not captured when:
 > - The user has not allowed notifications for your app. The system does not run the extension in that case.
 > - The App Group is missing or misconfigured (no `klaviyo_app_group` entry in the Info.plist of both targets, or the group is not enabled on both). Capture does nothing and the inbox stays empty.
-> - It has no valid send timestamp in its tracking data.
 > - The store write takes longer than one second. The notification is still delivered.
 
 Reads and state changes cover the company the SDK was initialized with, so they return empty results until `KlaviyoSDK().initialize(with:)` has run.
 
 ### Fetching Messages
 
-`KlaviyoSDK().mobileInbox.fetchPage(_:)` returns one page of messages, newest first. By default a page holds unarchived messages, read or unread. Use `InboxQuery` to set the page size (1-100, default 20) or filter by read and archived state, and pass `nextCursor` from one page into the next query to keep paging. `fetchUnreadCount()` returns the count of unread, unarchived messages, which is what an inbox badge shows.
+`KlaviyoSDK().mobileInbox.fetchPage(_:)` returns one page of messages, newest first. By default a page holds unarchived messages, read or unread. Use `InboxQuery` to set the page size (1-100, default 20) or filter by read and archived state, and pass `nextCursor` from one page into the next query to keep paging. `fetchUnreadCount()` returns the count of unread, unarchived messages, which is what an inbox badge might show.
 
 ```swift
 import KlaviyoInbox
@@ -1254,7 +1231,7 @@ try await inbox.setMessageState(.read, matching: .where(read: .unread, archive: 
 
 ### Tracking Clicks
 
-When the user taps a message, or one of its buttons, call `trackMessageClick(_:action:)`. It records a **Clicked App Inbox Message** event, and does not mark the message read or open its destination. Navigating to `message.defaultDestination` or `action.destination` stays with your app. The SDK does not mark messages read automatically, so also set message state where it fits your UI.
+When the user taps a message, or one of the buttons your UI shows for it (built from `message.actions`), call `trackMessageClick(_:action:)`. It records a **Clicked App Inbox Message** event, and does not mark the message read or open its destination. Navigating to `message.defaultDestination` or `action.destination` stays with your app. The SDK does not mark messages read automatically, so also set message state where it fits your UI.
 
 ## Additional Details
 
