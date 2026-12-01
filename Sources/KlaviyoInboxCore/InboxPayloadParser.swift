@@ -38,12 +38,13 @@ package enum InboxPayloadParser {
         static let sendToInbox = "send_to_inbox"
     }
 
-    /// Whether the payload opts in to the Inbox with a top-level `send_to_inbox` of `true`. Absent,
-    /// `false` or unreadable values do not opt in.
+    /// Whether the payload opts in to the Inbox with a top-level `send_to_inbox` of `true`, `1` or the
+    /// string `"true"`. Absent, `false` or unreadable values, and numbers other than `1`, do not opt in.
     package static func sendsToInbox(_ userInfo: [AnyHashable: Any]) -> Bool {
         let value = PayloadValue.dictionary(userInfo)?[Key.sendToInbox]
         if let string = value as? String { return string.lowercased() == "true" }
-        return InboxPayload.bool(value) ?? false
+        if let bool = value as? Bool { return bool }
+        return (value as? NSNumber)?.doubleValue == 1
     }
 
     /// Whether the payload carries Klaviyo `_k` metadata, regardless of whether it is usable.
