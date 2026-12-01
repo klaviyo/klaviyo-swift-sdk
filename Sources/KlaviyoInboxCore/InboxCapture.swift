@@ -62,28 +62,8 @@ package struct InboxCapture {
         self.timeout = timeout
     }
 
-    // swiftlint:disable:next cyclomatic_complexity
     package func capture(userInfo: [AnyHashable: Any]) async -> InboxCaptureResult {
-        guard InboxPayloadParser.sendsToInbox(userInfo) else {
-            if #available(iOS 14.0, *) {
-                Logger.mobileInboxCapture.debug("Push does not set send_to_inbox; not captured to Mobile Inbox.")
-            }
-            return .skipped
-        }
-        guard await isAuthorized() else {
-            if #available(iOS 14.0, *) {
-                Logger.mobileInboxCapture.debug("Notification permission not granted; push not captured to Mobile Inbox.")
-            }
-            return .skipped
-        }
-        guard let record = InboxPayloadParser.parse(userInfo: userInfo, receivedAt: now()) else {
-            if InboxPayloadParser.hasKlaviyoMetadata(userInfo), #available(iOS 14.0, *) {
-                Logger.mobileInboxCapture.warning(
-                    "Klaviyo push has no usable _k.tm, _k.c or _k.timestamp; not captured to Mobile Inbox."
-                )
-            }
-            return .skipped
-        }
+        guard let record = await captureCandidate(from: userInfo) else { return .skipped }
         let result = await captureWithinTimeout(record)
         if #available(iOS 14.0, *) {
             switch result {
@@ -106,6 +86,34 @@ package struct InboxCapture {
             }
         }
         return result
+    }
+
+    /// The record to store, or `nil` when the push is not eligible for the Inbox. Each skip logs at
+    /// the point it is decided.
+    private func captureCandidate(from userInfo: [AnyHashable: Any]) async -> InboxRecord? {
+        guard InboxPayloadParser.sendsToInbox(userInfo) else {
+            if #available(iOS 14.0, *) {
+                Logger.mobileInboxCapture.debug("Push does not set send_to_inbox; not captured to Mobile Inbox.")
+            }
+            return nil
+        }
+        guard await isAuthorized() else {
+            if #available(iOS 14.0, *) {
+                Logger.mobileInboxCapture.debug(
+                    "Notification permission not granted; push not captured to Mobile Inbox."
+                )
+            }
+            return nil
+        }
+        guard let record = InboxPayloadParser.parse(userInfo: userInfo, receivedAt: now()) else {
+            if InboxPayloadParser.hasKlaviyoMetadata(userInfo), #available(iOS 14.0, *) {
+                Logger.mobileInboxCapture.warning(
+                    "Klaviyo push has no usable _k.tm, _k.c or _k.timestamp; not captured to Mobile Inbox."
+                )
+            }
+            return nil
+        }
+        return record
     }
 
     /// Returns whichever finishes first: the sink's answer or the timeout. A timed-out write is not
