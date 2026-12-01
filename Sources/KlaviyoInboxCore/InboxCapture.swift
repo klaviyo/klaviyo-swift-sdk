@@ -78,9 +78,7 @@ package struct InboxCapture {
             case .captured:
                 Logger.mobileInboxCapture.debug("Push captured to Mobile Inbox.")
             case .duplicate:
-                Logger.mobileInboxCapture.debug(
-                    "Push already in Mobile Inbox (duplicate transmission); not stored again."
-                )
+                Logger.mobileInboxCapture.debug("Push already in Mobile Inbox (duplicate transmission); not stored again.")
             case .skipped:
                 break
             }
@@ -99,9 +97,7 @@ package struct InboxCapture {
         }
         guard await isAuthorized() else {
             if #available(iOS 14.0, *) {
-                Logger.mobileInboxCapture.debug(
-                    "Notification permission not granted; push not captured to Mobile Inbox."
-                )
+                Logger.mobileInboxCapture.debug("Notification permission not granted; push not captured to Mobile Inbox.")
             }
             return nil
         }
