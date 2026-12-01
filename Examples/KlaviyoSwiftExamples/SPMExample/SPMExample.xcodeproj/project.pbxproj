@@ -7,14 +7,17 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		081BCE984C2634ACBCA3FE4E /* KlaviyoInbox in Frameworks */ = {isa = PBXBuildFile; productRef = 738F155093AE76AA3CF2F5F4 /* KlaviyoInbox */; };
 		1E6B745A2E819B8B00602827 /* KlaviyoForms in Frameworks */ = {isa = PBXBuildFile; productRef = 1E6B74592E819B8B00602827 /* KlaviyoForms */; };
 		1E6B745C2E819B8B00602827 /* KlaviyoLocation in Frameworks */ = {isa = PBXBuildFile; productRef = 1E6B745B2E819B8B00602827 /* KlaviyoLocation */; };
 		1E6B745E2E819B8B00602827 /* KlaviyoSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 1E6B745D2E819B8B00602827 /* KlaviyoSwift */; };
 		1E6B74602E819B8B00602827 /* KlaviyoSwiftExtension in Frameworks */ = {isa = PBXBuildFile; productRef = 1E6B745F2E819B8B00602827 /* KlaviyoSwiftExtension */; };
+		248E7E7071AE9475FE5CA4F9 /* InboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B854F4826058B4252310AC6A /* InboxView.swift */; };
 		340590E429CCCD520015991E /* DeepLinking.swift in Sources */ = {isa = PBXBuildFile; fileRef = 340590E229CCCD520015991E /* DeepLinking.swift */; };
 		340590E529CCCD520015991E /* DebugViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 340590E329CCCD520015991E /* DebugViewController.swift */; };
 		3425CA0D2A3A635D0019E33A /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3425CA0C2A3A635D0019E33A /* NotificationService.swift */; };
 		3425CA112A3A635D0019E33A /* NotificationServiceExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 3425CA0A2A3A635D0019E33A /* NotificationServiceExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		4AE7656990FBBCA09E44199D /* InboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B854F4826058B4252310AC6A /* InboxView.swift */; };
 		7CC1C83828D74DB60073197F /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7CC1C82C28D74DB60073197F /* Images.xcassets */; };
 		7CC1C83A28D74DB60073197F /* MenuItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CC1C82E28D74DB60073197F /* MenuItem.swift */; };
 		7CC1C83C28D74DB60073197F /* User.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CC1C83028D74DB60073197F /* User.swift */; };
@@ -26,6 +29,7 @@
 		7CC1C85228D74DB60073197F /* MenuView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CC1C84B28D74DB60073197F /* MenuView.swift */; };
 		7CC1C85328D74DB60073197F /* MapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CC1C84C28D74DB60073197F /* MapView.swift */; };
 		7CC1C85428D74DB60073197F /* CheckoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CC1C84D28D74DB60073197F /* CheckoutView.swift */; };
+		82586F3C93F6BB313BDDB5F0 /* KlaviyoInboxExtension in Frameworks */ = {isa = PBXBuildFile; productRef = B004DCD78D6F2488AD541988 /* KlaviyoInboxExtension */; };
 		ABCD0001ABCD0001ABCD0001 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABCD0012ABCD0012ABCD0012 /* AppDelegate.swift */; };
 		ABCD0002ABCD0002ABCD0002 /* DeepLinking.swift in Sources */ = {isa = PBXBuildFile; fileRef = 340590E229CCCD520015991E /* DeepLinking.swift */; };
 		ABCD0003ABCD0003ABCD0003 /* DebugViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 340590E329CCCD520015991E /* DebugViewController.swift */; };
@@ -42,6 +46,8 @@
 		ABCD000EABCD000EABCD000E /* KlaviyoForms in Frameworks */ = {isa = PBXBuildFile; productRef = ABCD0021ABCD0021ABCD0021 /* KlaviyoForms */; };
 		ABCD000FABCD000FABCD000F /* KlaviyoLocation in Frameworks */ = {isa = PBXBuildFile; productRef = ABCD0022ABCD0022ABCD0022 /* KlaviyoLocation */; };
 		ABCD0010ABCD0010ABCD0010 /* KlaviyoSwift in Frameworks */ = {isa = PBXBuildFile; productRef = ABCD0023ABCD0023ABCD0023 /* KlaviyoSwift */; };
+		B852C1EE7C9A604097015DF2 /* KlaviyoInbox in Frameworks */ = {isa = PBXBuildFile; productRef = 95DAA1843E6E765C04E87B39 /* KlaviyoInbox */; };
+		D170FFE5BED82A471B4E8CDF /* KlaviyoInboxExtension in Frameworks */ = {isa = PBXBuildFile; productRef = 1D4476906EE11B3ACE5F5529 /* KlaviyoInboxExtension */; };
 		EFEF0003EFEF0003EFEF0003 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3425CA0C2A3A635D0019E33A /* NotificationService.swift */; };
 		EFEF0004EFEF0004EFEF0004 /* KlaviyoSwiftExtension in Frameworks */ = {isa = PBXBuildFile; productRef = EFEF0012EFEF0012EFEF0012 /* KlaviyoSwiftExtension */; };
 		EFEF0005EFEF0005EFEF0005 /* NotificationServiceExtensionAutomatic.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = EFEF0001EFEF0001EFEF0001 /* NotificationServiceExtensionAutomatic.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -130,6 +136,7 @@
 		ABCD0013ABCD0013ABCD0013 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		ABCD0014ABCD0014ABCD0014 /* SPMExampleAutomatic.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SPMExampleAutomatic.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		ABCD0015ABCD0015ABCD0015 /* SPMExampleAutomatic.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SPMExampleAutomatic.entitlements; sourceTree = "<group>"; };
+		B854F4826058B4252310AC6A /* InboxView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InboxView.swift; sourceTree = "<group>"; };
 		EFEF0001EFEF0001EFEF0001 /* NotificationServiceExtensionAutomatic.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NotificationServiceExtensionAutomatic.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		EFEF0002EFEF0002EFEF0002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -140,6 +147,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				1E6B74602E819B8B00602827 /* KlaviyoSwiftExtension in Frameworks */,
+				82586F3C93F6BB313BDDB5F0 /* KlaviyoInboxExtension in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -150,6 +158,7 @@
 				1E6B745A2E819B8B00602827 /* KlaviyoForms in Frameworks */,
 				1E6B745E2E819B8B00602827 /* KlaviyoSwift in Frameworks */,
 				1E6B745C2E819B8B00602827 /* KlaviyoLocation in Frameworks */,
+				B852C1EE7C9A604097015DF2 /* KlaviyoInbox in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -174,6 +183,7 @@
 				ABCD000EABCD000EABCD000E /* KlaviyoForms in Frameworks */,
 				ABCD0010ABCD0010ABCD0010 /* KlaviyoSwift in Frameworks */,
 				ABCD000FABCD000FABCD000F /* KlaviyoLocation in Frameworks */,
+				081BCE984C2634ACBCA3FE4E /* KlaviyoInbox in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -182,6 +192,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				EFEF0004EFEF0004EFEF0004 /* KlaviyoSwiftExtension in Frameworks */,
+				D170FFE5BED82A471B4E8CDF /* KlaviyoInboxExtension in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -266,6 +277,7 @@
 				7CC1C84B28D74DB60073197F /* MenuView.swift */,
 				7CC1C82E28D74DB60073197F /* MenuItem.swift */,
 				7CC1C83028D74DB60073197F /* User.swift */,
+				B854F4826058B4252310AC6A /* InboxView.swift */,
 			);
 			name = Shared;
 			path = ../Shared;
@@ -297,6 +309,7 @@
 			name = NotificationServiceExtension;
 			packageProductDependencies = (
 				1E6B745F2E819B8B00602827 /* KlaviyoSwiftExtension */,
+				B004DCD78D6F2488AD541988 /* KlaviyoInboxExtension */,
 			);
 			productName = NotificationServiceExtension;
 			productReference = 3425CA0A2A3A635D0019E33A /* NotificationServiceExtension.appex */;
@@ -321,6 +334,7 @@
 				1E6B74592E819B8B00602827 /* KlaviyoForms */,
 				1E6B745B2E819B8B00602827 /* KlaviyoLocation */,
 				1E6B745D2E819B8B00602827 /* KlaviyoSwift */,
+				95DAA1843E6E765C04E87B39 /* KlaviyoInbox */,
 			);
 			productName = SPMExample;
 			productReference = 7CC1C7F828D74D810073197F /* SPMExample.app */;
@@ -381,6 +395,7 @@
 				ABCD0021ABCD0021ABCD0021 /* KlaviyoForms */,
 				ABCD0022ABCD0022ABCD0022 /* KlaviyoLocation */,
 				ABCD0023ABCD0023ABCD0023 /* KlaviyoSwift */,
+				738F155093AE76AA3CF2F5F4 /* KlaviyoInbox */,
 			);
 			productName = SPMExampleAutomatic;
 			productReference = ABCD0014ABCD0014ABCD0014 /* SPMExampleAutomatic.app */;
@@ -401,6 +416,7 @@
 			name = NotificationServiceExtensionAutomatic;
 			packageProductDependencies = (
 				EFEF0012EFEF0012EFEF0012 /* KlaviyoSwiftExtension */,
+				1D4476906EE11B3ACE5F5529 /* KlaviyoInboxExtension */,
 			);
 			productName = NotificationServiceExtensionAutomatic;
 			productReference = EFEF0001EFEF0001EFEF0001 /* NotificationServiceExtensionAutomatic.appex */;
@@ -537,6 +553,7 @@
 				7CC1C85228D74DB60073197F /* MenuView.swift in Sources */,
 				7CC1C85328D74DB60073197F /* MapView.swift in Sources */,
 				7CC1C85428D74DB60073197F /* CheckoutView.swift in Sources */,
+				248E7E7071AE9475FE5CA4F9 /* InboxView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -570,6 +587,7 @@
 				ABCD000AABCD000AABCD000A /* MenuView.swift in Sources */,
 				ABCD000BABCD000BABCD000B /* MapView.swift in Sources */,
 				ABCD000CABCD000CABCD000C /* CheckoutView.swift in Sources */,
+				4AE7656990FBBCA09E44199D /* InboxView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -611,6 +629,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CODE_SIGN_ENTITLEMENTS = NotificationServiceExtension/NotificationServiceExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -637,6 +656,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CODE_SIGN_ENTITLEMENTS = NotificationServiceExtension/NotificationServiceExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -975,6 +995,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CODE_SIGN_ENTITLEMENTS = NotificationServiceExtensionAutomatic/NotificationServiceExtensionAutomatic.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -1001,6 +1022,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CODE_SIGN_ENTITLEMENTS = NotificationServiceExtensionAutomatic/NotificationServiceExtensionAutomatic.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -1099,6 +1121,10 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		1D4476906EE11B3ACE5F5529 /* KlaviyoInboxExtension */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = KlaviyoInboxExtension;
+		};
 		1E6B74592E819B8B00602827 /* KlaviyoForms */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = KlaviyoForms;
@@ -1115,6 +1141,14 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = KlaviyoSwiftExtension;
 		};
+		738F155093AE76AA3CF2F5F4 /* KlaviyoInbox */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = KlaviyoInbox;
+		};
+		95DAA1843E6E765C04E87B39 /* KlaviyoInbox */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = KlaviyoInbox;
+		};
 		ABCD0021ABCD0021ABCD0021 /* KlaviyoForms */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = KlaviyoForms;
@@ -1126,6 +1160,10 @@
 		ABCD0023ABCD0023ABCD0023 /* KlaviyoSwift */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = KlaviyoSwift;
+		};
+		B004DCD78D6F2488AD541988 /* KlaviyoInboxExtension */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = KlaviyoInboxExtension;
 		};
 		EFEF0012EFEF0012EFEF0012 /* KlaviyoSwiftExtension */ = {
 			isa = XCSwiftPackageProductDependency;

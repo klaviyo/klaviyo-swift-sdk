@@ -5,6 +5,7 @@
 //  Created by Ajay Subramanya on 6/22/23.
 //
 
+import KlaviyoInboxExtension
 import KlaviyoSwiftExtension
 import UIKit
 import UserNotifications
@@ -37,11 +38,18 @@ class NotificationService: UNNotificationServiceExtension {
         bestAttemptContent = (request.content.mutableCopy() as? UNMutableNotificationContent)
 
         if let bestAttemptContent = bestAttemptContent {
-            KlaviyoExtensionSDK.handleNotificationServiceDidReceivedRequest(
-                request: self.request,
-                bestAttemptContent: bestAttemptContent,
-                contentHandler: contentHandler
-            )
+            let userInfo = request.content.userInfo
+            Task {
+                // Optional Mobile Inbox: capture the push first, then continue with rich push handling.
+                // Linking `KlaviyoInboxExtension` is what turns Inbox on. Capture never throws and waits at
+                // most one second for the store.
+                await KlaviyoInboxExtensionSDK.capture(userInfo: userInfo)
+                KlaviyoExtensionSDK.handleNotificationServiceDidReceivedRequest(
+                    request: request,
+                    bestAttemptContent: bestAttemptContent,
+                    contentHandler: contentHandler
+                )
+            }
         }
     }
 
