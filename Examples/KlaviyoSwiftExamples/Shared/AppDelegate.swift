@@ -146,6 +146,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         } else {
             print("No key_value_pairs found in notification")
         }
+
+        // Always call the completion handler to inform the system that background processing is complete
+        completionHandler(.newData)
     }
 
     // MARK: Deep linking implementation
