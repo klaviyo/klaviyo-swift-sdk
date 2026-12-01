@@ -38,6 +38,7 @@ package enum InboxPayloadFixtures {
           {"id": "a3", "action": "open_url", "label": "Web", "url": "https://example.com"}
         ]
       },
+      "send_to_inbox": true,
       "url": "myapp://home",
       "web_url": "https://example.com/home",
       "rich-media": "https://example.com/i.png",
@@ -58,11 +59,19 @@ package enum InboxPayloadFixtures {
         return object
     }
 
-    /// A Klaviyo payload with only `tm`, `c` and `timestamp`, plus extra top-level JSON members
-    /// (for example `"url": "x"`).
+    /// A Klaviyo payload with only `tm`, `c` and `timestamp` and `send_to_inbox: true`, plus extra
+    /// top-level JSON members (for example `"url": "x"`).
     package static func minimal(_ members: String = "") -> String {
         let extra = members.isEmpty ? "" : ", \(members)"
         let metadata = #""tm": "\#(transmissionID)", "c": "\#(companyID)", "timestamp": "\#(timestamp)""#
-        return #"{"body": {"_k": {\#(metadata)}}\#(extra)}"#
+        return #"{"body": {"_k": {\#(metadata)}}, "send_to_inbox": true\#(extra)}"#
+    }
+
+    /// The same payload as `minimal`, with `send_to_inbox` set to the given raw JSON value, or
+    /// omitted when `nil`.
+    package static func minimal(sendToInbox: String?) -> String {
+        let metadata = #""tm": "\#(transmissionID)", "c": "\#(companyID)", "timestamp": "\#(timestamp)""#
+        let flag = sendToInbox.map { #", "send_to_inbox": \#($0)"# } ?? ""
+        return #"{"body": {"_k": {\#(metadata)}}\#(flag)}"#
     }
 }

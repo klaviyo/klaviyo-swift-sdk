@@ -35,6 +35,15 @@ package enum InboxPayloadParser {
         static let contentAvailable = "content-available"
         static let priority = "priority"
         static let sound = "sound"
+        static let sendToInbox = "send_to_inbox"
+    }
+
+    /// Whether the payload opts in to the Inbox with a top-level `send_to_inbox` of `true`. Absent,
+    /// `false` or unreadable values do not opt in.
+    package static func sendsToInbox(_ userInfo: [AnyHashable: Any]) -> Bool {
+        let value = PayloadValue.dictionary(userInfo)?[Key.sendToInbox]
+        if let string = value as? String { return string.lowercased() == "true" }
+        return InboxPayload.bool(value) ?? false
     }
 
     /// Whether the payload carries Klaviyo `_k` metadata, regardless of whether it is usable.
