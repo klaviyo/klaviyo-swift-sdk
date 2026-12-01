@@ -49,11 +49,18 @@
   - [In-App Forms Session Configuration](#in-app-forms-session-configuration)
   - [Unregistering from In-App Forms](#unregistering-from-in-app-forms)
   - [Personalized Forms Authentication](#personalized-forms-authentication)
+  - [Previewing Draft Forms on a Device](#previewing-draft-forms-on-a-device)
   - [Monitoring Form Lifecycle Events](#monitoring-form-lifecycle-events)
 - [Geofencing](#geofencing)
   - [Prerequisites](#prerequisites-2)
   - [Setup](#setup-2)
   - [Unregistering from Geofencing](#unregistering-from-geofencing)
+- [Mobile Inbox](#mobile-inbox)
+  - [Setup](#setup-3)
+  - [Fetching Messages](#fetching-messages)
+  - [Updating Message State](#updating-message-state)
+  - [Observing Changes](#observing-changes)
+  - [Tracking Clicks](#tracking-clicks)
 - [Additional Details](#additional-details)
   - [Sandbox Support](#sandbox-support)
   - [Logging](#logging)
@@ -184,8 +191,10 @@ KlaviyoSDK().set(profileAttribute: .lastName, value: "Jr.")
 ```
 
 ### Reset Profile
-To start a new profile altogether (e.g. if a user logs out) either call `KlaviyoSDK().resetProfile()` to clear the currently tracked profile identifiers,
-or use `KlaviyoSDK().set(profile: profile)` to overwrite it with a new profile object.
+Call `KlaviyoSDK().resetProfile()` when a user logs out or before switching users on a shared device.
+This clears the current profile identifiers and, if `KlaviyoInbox` is installed, clears the on-device Inbox for every company.
+Use `KlaviyoSDK().set(profile: profile)` to update or replace identifiers.
+If your app provides JWTs for personalized In-App Forms, resetting or replacing the profile invalidates the cached JWT. The SDK requests a fresh token when needed for an identified profile.
 
 ```swift
 // start a profile for Blob Jr.
@@ -1003,6 +1012,27 @@ The SDK does not time out your provider, so your code must:
 - **Fail fast.** If you cannot produce a token, for example when no user is signed in, throw instead of waiting or retrying.
 - **Pass on the original network error.** The SDK retries after reconnect when the provider throws a `URLError`, so rethrow the original `URLError` without wrapping it.
 
+### Previewing Draft Forms on a Device
+
+>  ℹ️ Previewing draft forms, by push or by preview link, is available in SDK version [5.7.0](https://github.com/klaviyo/klaviyo-swift-sdk/releases/tag/5.7.0) and higher.
+
+There are two ways to preview a draft form in your app. Push is the preferred one.
+
+Push: in the form editor, choose **Preview on device** > **Send push** and send it to a saved test device. Tap the notification and the draft form opens in your app. It needs no code beyond the standard push setup (see [Push Notifications](#push-notifications)): automatic push handling, or your own call to `handle(notificationResponse:withCompletionHandler:)`, starts the preview when the notification is tapped.
+
+QR code or preview link: the **Preview on device** dialog also shows a QR code and a preview link for the draft form. The link is a deep link into your app with a `klaviyo-forms-preview` query parameter holding a short-lived preview token. Pass deep links to `handleFormsPreviewLink(_:)` before your own routing: it starts a preview session and returns `true` for a preview link, and returns `false`, changing nothing, for every other link. It works with custom schemes and universal links. If forms are registered, they restart in preview mode; if not, the preview starts when you call `registerForInAppForms()`.
+
+Call `handleFormsPreviewLink(_:)` wherever you already route deep links, before your own routing, as described in [Handling Universal Links](#handling-universal-links):
+
+```swift
+if KlaviyoSDK().handleFormsPreviewLink(url) { return }
+// Your own deep link handling
+```
+
+On cold launch the link arrives in `scene(_:willConnectTo:options:)` (or `application(_:didFinishLaunchingWithOptions:)` for App Delegate-based apps), so call it there too.
+
+You can also start a preview with a token directly using `KlaviyoSDK().startFormsPreview(_:)`, and end it with `KlaviyoSDK().endFormsPreview()`. Preview tokens only read a saved draft and expire after 30 minutes. The SDK keeps them in memory only and never logs them.
+
 ### Monitoring Form Lifecycle Events
 
 > ℹ️ Form lifecycle events are available in SDK version 5.3.0 and higher
@@ -1128,6 +1158,84 @@ import KlaviyoLocation
 KlaviyoSDK().unregisterGeofencing()
 ```
 
+## Mobile Inbox
+
+> Mobile Inbox is available in SDK version [5.7.0](https://github.com/klaviyo/klaviyo-swift-sdk/releases/tag/5.7.0) and higher.
+
+Mobile Inbox keeps the Klaviyo push notifications delivered to a device in an on-device inbox, so your app can show them in its own UI after the notification has left the notification center. The SDK captures each push, stores it locally (up to 100 messages per company, newest kept), and gives you the messages along with read and archived state. The SDK does not provide inbox UI, and it does not open a message's destination for you.
+
+### Setup
+
+Mobile Inbox has no register call. Link the products and call capture from your Notification Service Extension:
+
+1. Complete the Notification Service Extension and App Group setup in [Installation](#installation), including the `klaviyo_app_group` entry in both Info.plist files. Inbox uses the same App Group as badge counts and rich push to share messages between the extension and your app.
+2. Add `KlaviyoInbox` to your app target and `KlaviyoInboxExtension` to your Notification Service Extension target (Swift Package Manager products, or the `KlaviyoInbox` and `KlaviyoInboxExtension` pods).
+3. In your extension's `didReceive`, call `KlaviyoInboxExtensionSDK.capture(userInfo:)` (from `import KlaviyoInboxExtension`) before any other work, and wait for it before calling the content handler:
+
+```swift
+await KlaviyoInboxExtensionSDK.capture(userInfo: request.content.userInfo)
+```
+
+For a runnable reference, see the example [NotificationService.swift](Examples/KlaviyoSwiftExamples/SPMExample/NotificationServiceExtension/NotificationService.swift).
+
+`KlaviyoInboxExtension` is independent of `KlaviyoSwiftExtension`, so an existing rich push extension keeps working unchanged; add the capture call alongside it.
+
+> ⚠️ **Important**: Capture is best-effort. A push is not captured when:
+> - The user has not allowed notifications for your app. The system does not run the extension in that case.
+> - The App Group is missing or misconfigured (no `klaviyo_app_group` entry in the Info.plist of both targets, or the group is not enabled on both). Capture does nothing and the inbox stays empty.
+> - The store write takes longer than one second. The notification is still delivered.
+
+Reads and state changes cover the company the SDK was initialized with, so they return empty results until `KlaviyoSDK().initialize(with:)` has run.
+
+### Fetching Messages
+
+`KlaviyoSDK().mobileInbox.fetchPage(_:)` returns one page of messages, newest first. By default a page holds unarchived messages, read or unread. Use `InboxQuery` to set the page size (1-100, default 20) or filter by read and archived state, and pass `nextCursor` from one page into the next query to keep paging. `fetchUnreadCount()` returns the count of unread, unarchived messages, which is what an inbox badge might show.
+
+```swift
+import KlaviyoInbox
+import KlaviyoSwift
+
+let inbox = KlaviyoSDK().mobileInbox
+
+// First page of active messages, then the next one
+let page = try await inbox.fetchPage(InboxQuery(pageSize: 20))
+if let cursor = page.nextCursor {
+    let nextPage = try await inbox.fetchPage(InboxQuery(cursor: cursor))
+}
+
+let unread = try await inbox.fetchUnreadCount()
+```
+
+Calls are `async`, safe from the main thread, and throw `InboxError` on failure.
+
+### Updating Message State
+
+Read and archived state are independent, and are stored on the device only. Use `setMessageState(_:for:)` with a message ID or a list of IDs, or `setMessageState(_:matching:)` with an `InboxFilter` to change many messages at once. Bulk calls return how many messages actually changed, and repeating a call returns 0.
+
+```swift
+// One message
+try await inbox.setMessageState(.read, for: message.id)
+
+// Archive every active message
+try await inbox.setMessageState(.archived, matching: .where(read: .all, archive: .active))
+
+// Mark every unread message as read
+try await inbox.setMessageState(.read, matching: .where(read: .unread, archive: .active))
+
+// Un-archive all messages
+try await inbox.setMessageState(.unarchived, matching: .allMessages)
+```
+
+`resetProfile()` clears the inbox (see [Reset Profile](#reset-profile)). `clearAll()` removes the current company's messages without resetting the profile.
+
+### Observing Changes
+
+`mobileInbox.changes` is an `AsyncStream<Void>` that fires when a push is captured, a message's state changes, or messages are cleared, including from the Notification Service Extension. It carries no data: iterate it, then fetch again. A suspended app does not hear changes that happened while it was suspended, so also fetch when your app returns to the foreground.
+
+### Tracking Clicks
+
+When the user taps a message, or one of the buttons your UI shows for it (built from `message.actions`), call `trackMessageClick(_:action:)`. It records a **Clicked App Inbox Message** event, and does not mark the message read or open its destination. Navigating to `message.defaultDestination` or `action.destination` stays with your app. The SDK does not mark messages read automatically, so also set message state where it fits your UI.
+
 ## Additional Details
 
 ### Sandbox Support
@@ -1163,12 +1271,12 @@ app-extension process.
 Starting with version 1.7.0, the SDK will cache incoming data and flush it back to the Klaviyo API on an interval.
 The interval is based on the network link currently in use by the app. The table below shows the flush interval used for each type of connection:
 
-| Network   | Interval   |
-| :-------- | :--------- |
-| WWAN/Wifi | 10 seconds |
-| Cellular  | 30 seconds |
+| Network                                                     | Interval   |
+| :---------------------------------------------------------- | :--------- |
+| Wi-Fi or wired                                              | 10 seconds |
+| Cellular, personal hotspot, or any network in Low Data Mode | 30 seconds |
 
-Connection determination is based on notifications from our reachability service.
+Connection determination is based on Apple's `NWPathMonitor`, which reports whether a network is expensive or constrained.
 When there is no network available, the SDK will cache data until the network becomes available again.
 All data sent by the SDK should be available shortly after it is flushed by the SDK.
 

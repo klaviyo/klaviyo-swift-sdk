@@ -5,6 +5,7 @@
 //  Created by Ajay Subramanya on 6/22/23.
 //
 
+import KlaviyoInboxExtension
 import KlaviyoSwiftExtension
 import UIKit
 import UserNotifications
@@ -37,24 +38,19 @@ class NotificationService: UNNotificationServiceExtension {
         bestAttemptContent = (request.content.mutableCopy() as? UNMutableNotificationContent)
 
         if let bestAttemptContent = bestAttemptContent {
-            KlaviyoExtensionSDK.handleNotificationServiceDidReceivedRequest(
-                request: self.request,
-                bestAttemptContent: bestAttemptContent,
-                contentHandler: contentHandler
-            )
-        }
-
-        #if DEBUG
-        // Access key-value pairs
-        let customData = PushPayload.customData(from: request.content.userInfo)
-        if customData.isEmpty {
-            print("No key_value_pairs found in notification")
-        } else {
-            for (pairKey, value) in customData {
-                print("Key: \(pairKey), Value: \(value)")
+            let userInfo = request.content.userInfo
+            Task {
+                // Optional Mobile Inbox: capture the push first, then continue with rich push handling.
+                // Linking `KlaviyoInboxExtension` is what turns Inbox on. Capture never throws and waits at
+                // most one second for the store.
+                await KlaviyoInboxExtensionSDK.capture(userInfo: userInfo)
+                KlaviyoExtensionSDK.handleNotificationServiceDidReceivedRequest(
+                    request: request,
+                    bestAttemptContent: bestAttemptContent,
+                    contentHandler: contentHandler
+                )
             }
         }
-        #endif
     }
 
     override func serviceExtensionTimeWillExpire() {

@@ -3,6 +3,7 @@
 //
 
 import Foundation
+import KlaviyoFoundation
 import OSLog
 
 /// A carousel card parsed from a push notification payload.
