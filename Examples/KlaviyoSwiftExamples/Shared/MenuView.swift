@@ -6,7 +6,6 @@ struct MenuView: View {
     @State private var menuItems: [MenuItem] = []
     @State private var showingMap = false
     @State private var showingCheckout = false
-    @State private var showingPushLog = false
     @State private var showingAuthSettings = false
 
     var body: some View {
@@ -30,13 +29,6 @@ struct MenuView: View {
                         logout()
                     }
                     .accessibilityIdentifier("menu_log_out_button")
-                }
-
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Push Log", systemImage: "bell") {
-                        showingPushLog = true
-                    }
-                    .accessibilityIdentifier("menu_push_log_button")
                 }
 
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -102,9 +94,6 @@ struct MenuView: View {
         }
         .sheet(isPresented: $showingCheckout) {
             CheckoutView(cartItems: $appState.cartItems)
-        }
-        .sheet(isPresented: $showingPushLog) {
-            PushLogView()
         }
         .disabled(showingAuthSettings)
         .accessibilityHidden(showingAuthSettings)
