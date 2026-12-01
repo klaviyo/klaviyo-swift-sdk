@@ -33,7 +33,7 @@ struct InboxCaptureTests {
         #expect(sink.records.first?.receivedAt == now)
     }
 
-    @Test(arguments: ["true", "1"])
+    @Test(arguments: ["true", "1", #""true""#, #""TRUE""#])
     func sendToInboxTrueReachesTheSink(value: String) async {
         let sink = RecordingInboxCaptureSink(result: .captured)
         let userInfo = InboxPayloadFixtures.userInfo(InboxPayloadFixtures.minimal(sendToInbox: value))

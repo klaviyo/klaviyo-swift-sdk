@@ -62,6 +62,7 @@ package struct InboxCapture {
         self.timeout = timeout
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     package func capture(userInfo: [AnyHashable: Any]) async -> InboxCaptureResult {
         guard InboxPayloadParser.sendsToInbox(userInfo) else {
             if #available(iOS 14.0, *) {
@@ -84,30 +85,27 @@ package struct InboxCapture {
             return .skipped
         }
         let result = await captureWithinTimeout(record)
-        log(result)
-        return result
-    }
-
-    private func log(_ result: InboxCaptureResult) {
-        guard #available(iOS 14.0, *) else { return }
-        switch result {
-        case .failed:
-            Logger.mobileInboxCapture.error(
-                "Mobile Inbox could not store a captured push; the notification is unaffected."
-            )
-        case .timedOut:
-            Logger.mobileInboxCapture.warning(
-                "Mobile Inbox store write exceeded \(timeout)s; continuing without waiting."
-            )
-        case .captured:
-            Logger.mobileInboxCapture.debug("Push captured to Mobile Inbox.")
-        case .duplicate:
-            Logger.mobileInboxCapture.debug(
-                "Push already in Mobile Inbox (duplicate transmission); not stored again."
-            )
-        case .skipped:
-            break
+        if #available(iOS 14.0, *) {
+            switch result {
+            case .failed:
+                Logger.mobileInboxCapture.error(
+                    "Mobile Inbox could not store a captured push; the notification is unaffected."
+                )
+            case .timedOut:
+                Logger.mobileInboxCapture.warning(
+                    "Mobile Inbox store write exceeded \(timeout)s; continuing without waiting."
+                )
+            case .captured:
+                Logger.mobileInboxCapture.debug("Push captured to Mobile Inbox.")
+            case .duplicate:
+                Logger.mobileInboxCapture.debug(
+                    "Push already in Mobile Inbox (duplicate transmission); not stored again."
+                )
+            case .skipped:
+                break
+            }
         }
+        return result
     }
 
     /// Returns whichever finishes first: the sink's answer or the timeout. A timed-out write is not
