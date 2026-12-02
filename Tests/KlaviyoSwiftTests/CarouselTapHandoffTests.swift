@@ -73,9 +73,12 @@ final class CarouselTapHandoffTests: XCTestCase {
         defaults.set([CarouselTapHandoff.positionKey: position], forKey: CarouselTapHandoff.key(for: requestIdentifier))
     }
 
-    private func handle(actionIdentifier: String = UNNotificationDefaultActionIdentifier) async throws {
+    private func handle(
+        userInfo: [AnyHashable: Any] = userInfo,
+        actionIdentifier: String = UNNotificationDefaultActionIdentifier
+    ) async throws {
         let response = try UNNotificationResponse.with(
-            userInfo: Self.userInfo,
+            userInfo: userInfo,
             actionIdentifier: actionIdentifier,
             requestIdentifier: Self.requestIdentifier
         )
@@ -111,6 +114,26 @@ final class CarouselTapHandoffTests: XCTestCase {
 
         await fulfillment(of: [opened], timeout: 1.0)
         XCTAssertNil(defaults.dictionary(forKey: handoffKey), "the handoff is deleted once read")
+    }
+
+    func testCardAfterAnInvalidEntryKeepsItsPositionAndLink() async throws {
+        let userInfo: [AnyHashable: Any] = [
+            "body": [
+                "_k": ["tm": "carousel_tap_test"],
+                "carousel_cards": [
+                    ["action": "open_app", "image_url": "https://example.com/1.jpg"],
+                    NSNull(),
+                    ["action": "deep_link", "url": "myapp://card/3", "image_url": "https://example.com/3.jpg"]
+                ]
+            ],
+            "url": "myapp://top-level"
+        ]
+        writeHandoff(position: 3)
+        let opened = expectDeepLink("myapp://card/3")
+
+        try await handle(userInfo: userInfo)
+
+        await fulfillment(of: [opened], timeout: 1.0)
     }
 
     func testOpenUrlCardOpensExternalURL() async throws {

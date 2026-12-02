@@ -53,12 +53,14 @@ extension UNNotificationResponse {
 
         guard let position = handoff[CarouselTapHandoff.positionKey] as? Int,
               let body = klaviyoProperties?["body"] as? [String: Any],
-              let cards = body["carousel_cards"] as? [[String: Any]],
-              cards.indices.contains(position - 1) else {
+              // Cast entries one at a time, as the parser does: one invalid entry must not hide the
+              // others, and positions count it, so indexing the raw array keeps them aligned.
+              let cards = body["carousel_cards"] as? [Any],
+              cards.indices.contains(position - 1),
+              let card = cards[position - 1] as? [String: Any] else {
             return nil
         }
 
-        let card = cards[position - 1]
         return CarouselCardTap(
             position: position,
             action: (card["action"] as? String).flatMap(ActionType.init(rawValue:)),
