@@ -6,6 +6,7 @@ struct MenuView: View {
     @State private var menuItems: [MenuItem] = []
     @State private var showingMap = false
     @State private var showingCheckout = false
+    @State private var showingInbox = false
     @State private var showingAuthSettings = false
 
     var body: some View {
@@ -48,6 +49,14 @@ struct MenuView: View {
                         showingMap = true
                     }
                     .accessibilityIdentifier("menu_map_button")
+
+                    // Mobile Inbox has no registration. Linking `KlaviyoInbox` and calling capture in the
+                    // Notification Service Extension is all it takes; this only opens a screen that reads
+                    // the captured pushes back.
+                    Button("Inbox", systemImage: "tray") {
+                        showingInbox = true
+                    }
+                    .accessibilityIdentifier("inbox_home_entry_button")
 
                     Spacer()
 
@@ -94,6 +103,9 @@ struct MenuView: View {
         }
         .sheet(isPresented: $showingCheckout) {
             CheckoutView(cartItems: $appState.cartItems)
+        }
+        .sheet(isPresented: $showingInbox) {
+            InboxView()
         }
         .disabled(showingAuthSettings)
         .accessibilityHidden(showingAuthSettings)
