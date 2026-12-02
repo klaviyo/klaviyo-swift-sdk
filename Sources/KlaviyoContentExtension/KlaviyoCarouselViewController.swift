@@ -115,11 +115,18 @@ open class KlaviyoCarouselViewController: UIViewController, UNNotificationConten
 
     private func show(_ cards: [CarouselCard]) {
         loadViewIfNeeded()
-        layout = CarouselLayout(cards: cards, fullTextHeight: CarouselCardView.textHeight(for: traitCollection))
+        let traits = traitCollection
+        layout = CarouselLayout(cards: cards, fullTextHeight: CarouselCardView.textHeight(for: traits))
 
         cardViews.forEach { $0.removeFromSuperview() }
         cardViews = cards.enumerated().map { index, card in
-            CarouselCardView(card: card, index: index, count: cards.count, textHeight: layout.textHeight)
+            CarouselCardView(
+                card: card,
+                index: index,
+                count: cards.count,
+                textHeight: layout.textHeight,
+                traits: traits
+            )
         }
         for cardView in cardViews {
             pageStack.addArrangedSubview(cardView)

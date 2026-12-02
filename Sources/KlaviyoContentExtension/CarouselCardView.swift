@@ -30,23 +30,38 @@ final class CarouselCardView: UIView {
 
     /// Height of the text area holding a title line and the maximum description lines, so a
     /// 2-line description is never clipped at any text size.
+    ///
+    /// Measured with `UILabel` itself: summing `UIFont.lineHeight` comes out a fraction of a point
+    /// short, and a label that's short by any amount drops its last line.
     static func textHeight(for traits: UITraitCollection) -> CGFloat {
         let fonts = fonts(for: traits)
         return ceil(
             textTopInset
-                + fonts.title.lineHeight
+                + labelHeight(font: fonts.title, lines: 1)
                 + textSpacing
-                + fonts.description.lineHeight * CGFloat(descriptionMaxLines)
+                + labelHeight(font: fonts.description, lines: descriptionMaxLines)
         )
+    }
+
+    private static func labelHeight(font: UIFont, lines: Int) -> CGFloat {
+        let label = UILabel()
+        label.font = font
+        label.numberOfLines = lines
+        label.text = Array(repeating: "Ag", count: lines).joined(separator: "\n")
+        let unbounded = CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        return ceil(label.sizeThatFits(unbounded).height)
     }
 
     let card: CarouselCard
 
-    /// - Parameter textHeight: Height reserved for the title and description; 0 hides them.
-    init(card: CarouselCard, index: Int, count: Int, textHeight: CGFloat) {
+    /// - Parameters:
+    ///   - textHeight: Height reserved for the title and description; 0 hides them.
+    ///   - traits: The traits `textHeight` was measured with, so the labels use the same fonts.
+    ///     The view's own traits aren't set until it joins the hierarchy.
+    init(card: CarouselCard, index: Int, count: Int, textHeight: CGFloat, traits: UITraitCollection) {
         self.card = card
         super.init(frame: .zero)
-        let fonts = Self.fonts(for: traitCollection)
+        let fonts = Self.fonts(for: traits)
 
         let imageView = UIImageView(image: card.loadImage())
         imageView.contentMode = .scaleAspectFill
