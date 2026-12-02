@@ -11,7 +11,7 @@
 import Foundation
 
 /// Represents the supported action types for push notification buttons.
-enum ActionType: String, Equatable {
+package enum ActionType: String, Equatable {
     case openApp = "open_app"
     case deepLink = "deep_link"
     case openUrl = "open_url"

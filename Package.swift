@@ -20,6 +20,10 @@ let package = Package(
             targets: ["KlaviyoSwiftExtension"]
         ),
         .library(
+            name: "KlaviyoContentExtension",
+            targets: ["KlaviyoContentExtension"]
+        ),
+        .library(
             name: "KlaviyoLocation",
             targets: ["KlaviyoLocation"]
         )
@@ -104,6 +108,16 @@ let package = Package(
                 // Test-only: lets the allowlist parity test compare against the KlaviyoCore copy.
                 "KlaviyoCore"
             ]
+        ),
+        .target(
+            name: "KlaviyoContentExtension",
+            // No KlaviyoCore or KlaviyoSwift: extensions can't use the main SDK (sandbox restriction)
+            dependencies: ["KlaviyoSwiftExtension"],
+            path: "Sources/KlaviyoContentExtension"
+        ),
+        .testTarget(
+            name: "KlaviyoContentExtensionTests",
+            dependencies: ["KlaviyoContentExtension", "KlaviyoSwiftExtension"]
         ),
         .target(
             name: "KlaviyoLocation",

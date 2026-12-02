@@ -6,7 +6,7 @@ set -euo pipefail
 TAG="${1:?usage: spm-verify.sh <tag> [work-dir]}"
 WORK_DIR="${2:-$(mktemp -d)}"
 REPO_URL="${SPM_VERIFY_REPO_URL:-https://github.com/klaviyo/klaviyo-swift-sdk}"
-PRODUCTS=(KlaviyoSwift KlaviyoForms KlaviyoSwiftExtension KlaviyoLocation)
+PRODUCTS=(KlaviyoSwift KlaviyoForms KlaviyoSwiftExtension KlaviyoContentExtension KlaviyoLocation)
 
 mkdir -p "$WORK_DIR/Sources/SPMVerify"
 cd "$WORK_DIR"

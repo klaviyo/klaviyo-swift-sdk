@@ -3,18 +3,22 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 60;
+	objectVersion = 70;
 	objects = {
 
 /* Begin PBXBuildFile section */
+		C0E7E0012F00000100C0E701 /* KlaviyoContentExtension in Frameworks */ = {isa = PBXBuildFile; productRef = C0E7E0022F00000100C0E701 /* KlaviyoContentExtension */; };
 		1E6B745A2E819B8B00602827 /* KlaviyoForms in Frameworks */ = {isa = PBXBuildFile; productRef = 1E6B74592E819B8B00602827 /* KlaviyoForms */; };
 		1E6B745C2E819B8B00602827 /* KlaviyoLocation in Frameworks */ = {isa = PBXBuildFile; productRef = 1E6B745B2E819B8B00602827 /* KlaviyoLocation */; };
 		1E6B745E2E819B8B00602827 /* KlaviyoSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 1E6B745D2E819B8B00602827 /* KlaviyoSwift */; };
 		1E6B74602E819B8B00602827 /* KlaviyoSwiftExtension in Frameworks */ = {isa = PBXBuildFile; productRef = 1E6B745F2E819B8B00602827 /* KlaviyoSwiftExtension */; };
+		207257ABB7EC42C6A237F13D /* PushLogEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BCCEAF3975F42D4A1F4B6A7 /* PushLogEntry.swift */; };
 		340590E429CCCD520015991E /* DeepLinking.swift in Sources */ = {isa = PBXBuildFile; fileRef = 340590E229CCCD520015991E /* DeepLinking.swift */; };
 		340590E529CCCD520015991E /* DebugViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 340590E329CCCD520015991E /* DebugViewController.swift */; };
 		3425CA0D2A3A635D0019E33A /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3425CA0C2A3A635D0019E33A /* NotificationService.swift */; };
 		3425CA112A3A635D0019E33A /* NotificationServiceExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 3425CA0A2A3A635D0019E33A /* NotificationServiceExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		4EEE71B6B8534B218132B37C /* PushLogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2C91D698DE7404787DBDC2E /* PushLogStore.swift */; };
+		74F3315CFAA748C8ACBE8918 /* PushPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BCE370CBBD24755968D191E /* PushPayload.swift */; };
 		7CC1C83828D74DB60073197F /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7CC1C82C28D74DB60073197F /* Images.xcassets */; };
 		7CC1C83A28D74DB60073197F /* MenuItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CC1C82E28D74DB60073197F /* MenuItem.swift */; };
 		7CC1C83C28D74DB60073197F /* User.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CC1C83028D74DB60073197F /* User.swift */; };
@@ -45,13 +49,15 @@
 		ABCD0031ABCD0031ABCD0031 /* PushLogEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BCCEAF3975F42D4A1F4B6A7 /* PushLogEntry.swift */; };
 		ABCD0032ABCD0032ABCD0032 /* PushLogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2C91D698DE7404787DBDC2E /* PushLogStore.swift */; };
 		ABCD0033ABCD0033ABCD0033 /* PushLogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAECAE6BA05E42F0B67997CA /* PushLogView.swift */; };
+		CA1933000000000000000002 /* CarouselNSEHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA1933000000000000000001 /* CarouselNSEHandler.swift */; };
+		CA1933000000000000000003 /* CarouselNSEHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA1933000000000000000001 /* CarouselNSEHandler.swift */; };
+		EB72D147AEB5470C98F1989A /* PushLogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAECAE6BA05E42F0B67997CA /* PushLogView.swift */; };
 		EFEF0003EFEF0003EFEF0003 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3425CA0C2A3A635D0019E33A /* NotificationService.swift */; };
 		EFEF0004EFEF0004EFEF0004 /* KlaviyoSwiftExtension in Frameworks */ = {isa = PBXBuildFile; productRef = EFEF0012EFEF0012EFEF0012 /* KlaviyoSwiftExtension */; };
 		EFEF0005EFEF0005EFEF0005 /* NotificationServiceExtensionAutomatic.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = EFEF0001EFEF0001EFEF0001 /* NotificationServiceExtensionAutomatic.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		207257ABB7EC42C6A237F13D /* PushLogEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BCCEAF3975F42D4A1F4B6A7 /* PushLogEntry.swift */; };
-		4EEE71B6B8534B218132B37C /* PushLogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2C91D698DE7404787DBDC2E /* PushLogStore.swift */; };
-		EB72D147AEB5470C98F1989A /* PushLogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAECAE6BA05E42F0B67997CA /* PushLogView.swift */; };
-		74F3315CFAA748C8ACBE8918 /* PushPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BCE370CBBD24755968D191E /* PushPayload.swift */; };
+		F8A1D1E730AB96F200D6BF44 /* UserNotifications.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F8A1D1E630AB96F200D6BF44 /* UserNotifications.framework */; };
+		F8A1D1E930AB96F200D6BF44 /* UserNotificationsUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F8A1D1E830AB96F200D6BF44 /* UserNotificationsUI.framework */; };
+		F8A1D1F330AB96F200D6BF44 /* CarouselContentExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F8A1D1E530AB96F200D6BF44 /* CarouselContentExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -83,6 +89,13 @@
 			remoteGlobalIDString = EFEF000AEFEF000AEFEF000A;
 			remoteInfo = NotificationServiceExtensionAutomatic;
 		};
+		F8A1D1F130AB96F200D6BF44 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7CC1C7F028D74D810073197F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F8A1D1E430AB96F200D6BF44;
+			remoteInfo = CarouselContentExtension;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -92,6 +105,7 @@
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
+				F8A1D1F330AB96F200D6BF44 /* CarouselContentExtension.appex in Embed Foundation Extensions */,
 				3425CA112A3A635D0019E33A /* NotificationServiceExtension.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
@@ -111,12 +125,14 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		0BCCEAF3975F42D4A1F4B6A7 /* PushLogEntry.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PushLogEntry.swift; sourceTree = "<group>"; };
 		340590E229CCCD520015991E /* DeepLinking.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DeepLinking.swift; sourceTree = "<group>"; };
 		340590E329CCCD520015991E /* DebugViewController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DebugViewController.swift; sourceTree = "<group>"; };
 		340BCBCB29AD84FF00BD4AE6 /* SPMExampleRelease.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SPMExampleRelease.entitlements; sourceTree = "<group>"; };
 		3425CA0A2A3A635D0019E33A /* NotificationServiceExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NotificationServiceExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		3425CA0C2A3A635D0019E33A /* NotificationService.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = NotificationService.swift; path = NotificationServiceExtension/NotificationService.swift; sourceTree = SOURCE_ROOT; };
 		3425CA0E2A3A635D0019E33A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		3BCE370CBBD24755968D191E /* PushPayload.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PushPayload.swift; sourceTree = "<group>"; };
 		7CC1C7F828D74D810073197F /* SPMExample.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SPMExample.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7CC1C80928D74D830073197F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		7CC1C80E28D74D840073197F /* SPMExampleTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SPMExampleTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -133,17 +149,34 @@
 		7CC1C84B28D74DB60073197F /* MenuView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MenuView.swift; sourceTree = "<group>"; };
 		7CC1C84C28D74DB60073197F /* MapView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MapView.swift; sourceTree = "<group>"; };
 		7CC1C84D28D74DB60073197F /* CheckoutView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CheckoutView.swift; sourceTree = "<group>"; };
+		A2C91D698DE7404787DBDC2E /* PushLogStore.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PushLogStore.swift; sourceTree = "<group>"; };
 		ABCD0012ABCD0012ABCD0012 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		ABCD0013ABCD0013ABCD0013 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		ABCD0014ABCD0014ABCD0014 /* SPMExampleAutomatic.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SPMExampleAutomatic.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		ABCD0015ABCD0015ABCD0015 /* SPMExampleAutomatic.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SPMExampleAutomatic.entitlements; sourceTree = "<group>"; };
+		CA1933000000000000000001 /* CarouselNSEHandler.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = CarouselNSEHandler.swift; path = NotificationServiceExtension/CarouselNSEHandler.swift; sourceTree = SOURCE_ROOT; };
 		EFEF0001EFEF0001EFEF0001 /* NotificationServiceExtensionAutomatic.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NotificationServiceExtensionAutomatic.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		EFEF0002EFEF0002EFEF0002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		0BCCEAF3975F42D4A1F4B6A7 /* PushLogEntry.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PushLogEntry.swift; sourceTree = "<group>"; };
-		A2C91D698DE7404787DBDC2E /* PushLogStore.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PushLogStore.swift; sourceTree = "<group>"; };
+		F8A1D1E030AB72C900D6BF44 /* NotificationServiceExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NotificationServiceExtension.entitlements; sourceTree = "<group>"; };
+		F8A1D1E530AB96F200D6BF44 /* CarouselContentExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CarouselContentExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		F8A1D1E630AB96F200D6BF44 /* UserNotifications.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UserNotifications.framework; path = System/Library/Frameworks/UserNotifications.framework; sourceTree = SDKROOT; };
+		F8A1D1E830AB96F200D6BF44 /* UserNotificationsUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UserNotificationsUI.framework; path = System/Library/Frameworks/UserNotificationsUI.framework; sourceTree = SDKROOT; };
 		FAECAE6BA05E42F0B67997CA /* PushLogView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PushLogView.swift; sourceTree = "<group>"; };
-		3BCE370CBBD24755968D191E /* PushPayload.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PushPayload.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		F8A1D1F630AB96F200D6BF44 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = F8A1D1E430AB96F200D6BF44 /* CarouselContentExtension */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		F8A1D1EA30AB96F200D6BF44 /* CarouselContentExtension */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (F8A1D1F630AB96F200D6BF44 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = CarouselContentExtension; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		3425CA072A3A635D0019E33A /* Frameworks */ = {
@@ -196,12 +229,23 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F8A1D1E230AB96F200D6BF44 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F8A1D1E930AB96F200D6BF44 /* UserNotificationsUI.framework in Frameworks */,
+				F8A1D1E730AB96F200D6BF44 /* UserNotifications.framework in Frameworks */,
+				C0E7E0012F00000100C0E701 /* KlaviyoContentExtension in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		3425CA0B2A3A635D0019E33A /* NotificationServiceExtension */ = {
 			isa = PBXGroup;
 			children = (
+				F8A1D1E030AB72C900D6BF44 /* NotificationServiceExtension.entitlements */,
 				3425CA0C2A3A635D0019E33A /* NotificationService.swift */,
 				3425CA0E2A3A635D0019E33A /* Info.plist */,
 			);
@@ -211,6 +255,8 @@
 		3425CA252A44F14E0019E33A /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
+				F8A1D1E630AB96F200D6BF44 /* UserNotifications.framework */,
+				F8A1D1E830AB96F200D6BF44 /* UserNotificationsUI.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -223,6 +269,7 @@
 				ABCD0018ABCD0018ABCD0018 /* SPMExampleAutomatic */,
 				3425CA0B2A3A635D0019E33A /* NotificationServiceExtension */,
 				EFEF000BEFEF000BEFEF000B /* NotificationServiceExtensionAutomatic */,
+				F8A1D1EA30AB96F200D6BF44 /* CarouselContentExtension */,
 				7CC1C7F928D74D810073197F /* Products */,
 				3425CA252A44F14E0019E33A /* Frameworks */,
 			);
@@ -237,6 +284,7 @@
 				7CC1C81828D74D840073197F /* SPMExampleUITests.xctest */,
 				3425CA0A2A3A635D0019E33A /* NotificationServiceExtension.appex */,
 				EFEF0001EFEF0001EFEF0001 /* NotificationServiceExtensionAutomatic.appex */,
+				F8A1D1E530AB96F200D6BF44 /* CarouselContentExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -330,6 +378,7 @@
 			);
 			dependencies = (
 				3425CA102A3A635D0019E33A /* PBXTargetDependency */,
+				F8A1D1F230AB96F200D6BF44 /* PBXTargetDependency */,
 			);
 			name = SPMExample;
 			packageProductDependencies = (
@@ -421,6 +470,29 @@
 			productReference = EFEF0001EFEF0001EFEF0001 /* NotificationServiceExtensionAutomatic.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		F8A1D1E430AB96F200D6BF44 /* CarouselContentExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F8A1D1F730AB96F200D6BF44 /* Build configuration list for PBXNativeTarget "CarouselContentExtension" */;
+			buildPhases = (
+				F8A1D1E130AB96F200D6BF44 /* Sources */,
+				F8A1D1E230AB96F200D6BF44 /* Frameworks */,
+				F8A1D1E330AB96F200D6BF44 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				F8A1D1EA30AB96F200D6BF44 /* CarouselContentExtension */,
+			);
+			name = CarouselContentExtension;
+			packageProductDependencies = (
+				C0E7E0022F00000100C0E701 /* KlaviyoContentExtension */,
+			);
+			productName = CarouselContentExtension;
+			productReference = F8A1D1E530AB96F200D6BF44 /* CarouselContentExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -428,7 +500,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
-				LastSwiftUpdateCheck = 1420;
+				LastSwiftUpdateCheck = 2650;
 				LastUpgradeCheck = 2600;
 				TargetAttributes = {
 					3425CA092A3A635D0019E33A = {
@@ -452,6 +524,9 @@
 					EFEF000AEFEF000AEFEF000A = {
 						CreatedOnToolsVersion = 16.0;
 					};
+					F8A1D1E430AB96F200D6BF44 = {
+						CreatedOnToolsVersion = 26.5;
+					};
 				};
 			};
 			buildConfigurationList = 7CC1C7F328D74D810073197F /* Build configuration list for PBXProject "SPMExample" */;
@@ -464,7 +539,7 @@
 			);
 			mainGroup = 7CC1C7EF28D74D810073197F;
 			packageReferences = (
-				1E6B74582E819B8B00602827 /* XCLocalSwiftPackageReference "../../../../klaviyo-swift-sdk" */,
+				1E6B74582E819B8B00602827 /* XCLocalSwiftPackageReference "../../.." */,
 			);
 			productRefGroup = 7CC1C7F928D74D810073197F /* Products */;
 			projectDirPath = "";
@@ -476,6 +551,7 @@
 				7CC1C81728D74D840073197F /* SPMExampleUITests */,
 				3425CA092A3A635D0019E33A /* NotificationServiceExtension */,
 				EFEF000AEFEF000AEFEF000A /* NotificationServiceExtensionAutomatic */,
+				F8A1D1E430AB96F200D6BF44 /* CarouselContentExtension */,
 			);
 		};
 /* End PBXProject section */
@@ -519,6 +595,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		EFEF000CEFEF000CEFEF000C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F8A1D1E330AB96F200D6BF44 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -603,6 +686,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F8A1D1E130AB96F200D6BF44 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -626,6 +716,11 @@
 			target = EFEF000AEFEF000AEFEF000A /* NotificationServiceExtensionAutomatic */;
 			targetProxy = EFEF0006EFEF0006EFEF0006 /* PBXContainerItemProxy */;
 		};
+		F8A1D1F230AB96F200D6BF44 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F8A1D1E430AB96F200D6BF44 /* CarouselContentExtension */;
+			targetProxy = F8A1D1F130AB96F200D6BF44 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -633,6 +728,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CODE_SIGN_ENTITLEMENTS = NotificationServiceExtension/NotificationServiceExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -659,6 +755,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CODE_SIGN_ENTITLEMENTS = NotificationServiceExtension/NotificationServiceExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -1045,6 +1142,72 @@
 			};
 			name = Release;
 		};
+		F8A1D1F430AB96F200D6BF44 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CODE_SIGN_ENTITLEMENTS = CarouselContentExtension/CarouselContentExtension.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CarouselContentExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = CarouselContentExtension;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.klaviyo.spm.example.SPMExample.CarouselContentExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		F8A1D1F530AB96F200D6BF44 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CODE_SIGN_ENTITLEMENTS = CarouselContentExtension/CarouselContentExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CarouselContentExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = CarouselContentExtension;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.klaviyo.spm.example.SPMExample.CarouselContentExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1111,16 +1274,29 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		F8A1D1F730AB96F200D6BF44 /* Build configuration list for PBXNativeTarget "CarouselContentExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F8A1D1F430AB96F200D6BF44 /* Debug */,
+				F8A1D1F530AB96F200D6BF44 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		1E6B74582E819B8B00602827 /* XCLocalSwiftPackageReference "../../../../klaviyo-swift-sdk" */ = {
+		1E6B74582E819B8B00602827 /* XCLocalSwiftPackageReference "../../.." */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = "../../../../klaviyo-swift-sdk";
+			relativePath = ../../..;
 		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		C0E7E0022F00000100C0E701 /* KlaviyoContentExtension */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = KlaviyoContentExtension;
+		};
 		1E6B74592E819B8B00602827 /* KlaviyoForms */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = KlaviyoForms;

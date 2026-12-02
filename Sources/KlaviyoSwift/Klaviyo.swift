@@ -320,6 +320,9 @@ public struct KlaviyoSDK {
         // Detect if this is an action button tap
         if notificationResponse.isActionButtonTap {
             handleActionButtonTap(notificationResponse: notificationResponse, properties: properties)
+        } else if let cardTap = consumeCarouselCardTap(notificationResponse) {
+            create(event: Event(name: ._openedPush, properties: properties, priority: .high))
+            openCarouselCardLink(cardTap, deepLinkHandler: nil)
         } else {
             // Regular notification body tap
             create(event: Event(name: ._openedPush, properties: properties, priority: .high))
@@ -371,6 +374,9 @@ public struct KlaviyoSDK {
 
         if notificationResponse.isActionButtonTap {
             handleActionButtonTap(notificationResponse: notificationResponse, properties: properties)
+        } else if let cardTap = consumeCarouselCardTap(notificationResponse) {
+            create(event: Event(name: ._openedPush, properties: properties, priority: .high))
+            openCarouselCardLink(cardTap, deepLinkHandler: deepLinkHandler)
         } else {
             create(event: Event(name: ._openedPush, properties: properties, priority: .high))
             resolveOpenAction(for: notificationResponse, deepLinkHandler: deepLinkHandler)
