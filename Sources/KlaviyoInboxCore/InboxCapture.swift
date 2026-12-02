@@ -90,7 +90,7 @@ package struct InboxCapture {
     /// the point it is decided.
     private func captureCandidate(from userInfo: [AnyHashable: Any]) async -> InboxRecord? {
         guard InboxPayloadParser.sendsToInbox(userInfo) else {
-            if #available(iOS 14.0, *) {
+            if InboxPayloadParser.hasKlaviyoMetadata(userInfo), #available(iOS 14.0, *) {
                 Logger.mobileInboxCapture.debug("Push does not set send_to_inbox; not captured to Mobile Inbox.")
             }
             return nil

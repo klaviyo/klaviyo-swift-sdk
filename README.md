@@ -1178,9 +1178,10 @@ await KlaviyoInboxExtensionSDK.capture(userInfo: request.content.userInfo)
 
 For a runnable reference, see the example [NotificationService.swift](Examples/KlaviyoSwiftExamples/SPMExample/NotificationServiceExtension/NotificationService.swift).
 
-`KlaviyoInboxExtension` is independent of `KlaviyoSwiftExtension`, so an existing rich push extension keeps working unchanged; add the capture call alongside it.
+`KlaviyoInboxExtension` is independent of `KlaviyoSwiftExtension`, so an existing rich push extension keeps working unchanged; add the capture call alongside it. A push is captured only when its payload sets `send_to_inbox` to `true`.
 
 > ⚠️ **Important**: Capture is best-effort. A push is not captured when:
+> - The payload does not set `send_to_inbox` to `true` (a missing or `false` value opts the push out of the inbox).
 > - The user has not allowed notifications for your app. The system does not run the extension in that case.
 > - The App Group is missing or misconfigured (no `klaviyo_app_group` entry in the Info.plist of both targets, or the group is not enabled on both). Capture does nothing and the inbox stays empty.
 > - The store write takes longer than one second. The notification is still delivered.
