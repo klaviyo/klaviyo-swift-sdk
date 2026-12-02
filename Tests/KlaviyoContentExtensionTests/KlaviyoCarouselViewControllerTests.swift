@@ -39,7 +39,10 @@ final class KlaviyoCarouselViewControllerTests: XCTestCase {
             controller.cardViews.map(\.accessibilityIdentifier),
             ["carousel_card_1", "carousel_card_2", "carousel_card_3"]
         )
-        let layout = CarouselLayout(cards: controller.cardViews.map(\.card))
+        let layout = CarouselLayout(
+            cards: controller.cardViews.map(\.card),
+            fullTextHeight: CarouselCardView.textHeight(for: controller.traitCollection)
+        )
         XCTAssertEqual(controller.preferredContentSize.height, layout.contentHeight(forWidth: 300))
     }
 

@@ -9,23 +9,29 @@ struct CarouselLayout: Equatable {
     /// Card image height as a fraction of its width. Every card uses the same ratio, so cards
     /// don't change height while swiping. PUSH-1940 fixes the final ratio and crops to it.
     static let imageAspectRatio: CGFloat = 0.5
-    /// Height reserved for a card's title and description when any card has them.
-    static let cardTextHeight: CGFloat = 56
     /// Height reserved below the cards for the page dots.
     static let pageControlHeight: CGFloat = 28
 
     let cardCount: Int
-    /// Whether any card has a title or description. All cards reserve the same text height.
-    let hasText: Bool
+    /// Height every card reserves for its title and description: `fullTextHeight` when any card
+    /// has text, otherwise 0. All cards reserve the same height so they line up while swiping.
+    let textHeight: CGFloat
 
-    init(cards: [CarouselCard]) {
+    var hasText: Bool { textHeight > 0 }
+
+    /// - Parameters:
+    ///   - cards: The cards to show
+    ///   - fullTextHeight: The height of a title line plus the maximum description lines at the
+    ///     current text size, from ``CarouselCardView/textHeight(for:)``
+    init(cards: [CarouselCard], fullTextHeight: CGFloat) {
         cardCount = cards.count
-        hasText = cards.contains { $0.definition.title != nil || $0.definition.description != nil }
+        let anyText = cards.contains { $0.definition.title != nil || $0.definition.description != nil }
+        textHeight = anyText ? fullTextHeight : 0
     }
 
     /// The extension's preferred height at `width`.
     func contentHeight(forWidth width: CGFloat) -> CGFloat {
-        width * Self.imageAspectRatio + (hasText ? Self.cardTextHeight : 0) + Self.pageControlHeight
+        width * Self.imageAspectRatio + textHeight + Self.pageControlHeight
     }
 
     /// The page showing at a horizontal scroll offset, clamped to the cards.

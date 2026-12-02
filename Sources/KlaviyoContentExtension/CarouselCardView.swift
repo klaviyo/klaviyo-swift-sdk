@@ -14,12 +14,39 @@ final class CarouselCardView: UIView {
     private static let imageCornerRadius: CGFloat = 12
     /// Matches the Android placeholder fill (#33808080).
     private static let placeholderColor = UIColor.gray.withAlphaComponent(0.2)
+    /// Largest text size the card text follows, so accessibility sizes can't grow the
+    /// notification past what fits on screen.
+    private static let maximumContentSizeCategory = UIContentSizeCategory.accessibilityMedium
+
+    /// The card text fonts at `traits`' text size, capped at ``maximumContentSizeCategory``.
+    private static func fonts(for traits: UITraitCollection) -> (title: UIFont, description: UIFont) {
+        let category = min(traits.preferredContentSizeCategory, maximumContentSizeCategory)
+        let capped = UITraitCollection(preferredContentSizeCategory: category)
+        return (
+            UIFont.preferredFont(forTextStyle: .headline, compatibleWith: capped),
+            UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: capped)
+        )
+    }
+
+    /// Height of the text area holding a title line and the maximum description lines, so a
+    /// 2-line description is never clipped at any text size.
+    static func textHeight(for traits: UITraitCollection) -> CGFloat {
+        let fonts = fonts(for: traits)
+        return ceil(
+            textTopInset
+                + fonts.title.lineHeight
+                + textSpacing
+                + fonts.description.lineHeight * CGFloat(descriptionMaxLines)
+        )
+    }
 
     let card: CarouselCard
 
-    init(card: CarouselCard, index: Int, count: Int, reservesText: Bool) {
+    /// - Parameter textHeight: Height reserved for the title and description; 0 hides them.
+    init(card: CarouselCard, index: Int, count: Int, textHeight: CGFloat) {
         self.card = card
         super.init(frame: .zero)
+        let fonts = Self.fonts(for: traitCollection)
 
         let imageView = UIImageView(image: card.loadImage())
         imageView.contentMode = .scaleAspectFill
@@ -28,11 +55,11 @@ final class CarouselCardView: UIView {
         imageView.backgroundColor = Self.placeholderColor
 
         let titleLabel = UILabel()
-        titleLabel.font = .preferredFont(forTextStyle: .headline)
+        titleLabel.font = fonts.title
         titleLabel.text = card.definition.title
 
         let descriptionLabel = UILabel()
-        descriptionLabel.font = .preferredFont(forTextStyle: .subheadline)
+        descriptionLabel.font = fonts.description
         descriptionLabel.textColor = .secondaryLabel
         descriptionLabel.numberOfLines = Self.descriptionMaxLines
         descriptionLabel.text = card.definition.description
@@ -47,7 +74,7 @@ final class CarouselCardView: UIView {
             bottom: 0,
             right: Self.textInset
         )
-        text.isHidden = !reservesText
+        text.isHidden = textHeight == 0
 
         let stack = UIStackView(arrangedSubviews: [imageView, text])
         stack.axis = .vertical
@@ -63,7 +90,7 @@ final class CarouselCardView: UIView {
                 equalTo: imageView.widthAnchor,
                 multiplier: CarouselLayout.imageAspectRatio
             ),
-            text.heightAnchor.constraint(equalToConstant: CarouselLayout.cardTextHeight)
+            text.heightAnchor.constraint(equalToConstant: textHeight)
         ])
 
         isAccessibilityElement = true

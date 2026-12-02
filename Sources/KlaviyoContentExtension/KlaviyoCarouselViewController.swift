@@ -32,7 +32,7 @@ open class KlaviyoCarouselViewController: UIViewController, UNNotificationConten
     private let pageStack = UIStackView()
     private let pageControl = UIPageControl()
     private(set) var cardViews: [CarouselCardView] = []
-    private var layout = CarouselLayout(cards: [])
+    private var layout = CarouselLayout(cards: [], fullTextHeight: 0)
     private var requestIdentifier = ""
 
     /// The App Group defaults the card-tap handoff is written to. Overridable for tests.
@@ -115,11 +115,11 @@ open class KlaviyoCarouselViewController: UIViewController, UNNotificationConten
 
     private func show(_ cards: [CarouselCard]) {
         loadViewIfNeeded()
-        layout = CarouselLayout(cards: cards)
+        layout = CarouselLayout(cards: cards, fullTextHeight: CarouselCardView.textHeight(for: traitCollection))
 
         cardViews.forEach { $0.removeFromSuperview() }
         cardViews = cards.enumerated().map { index, card in
-            CarouselCardView(card: card, index: index, count: cards.count, reservesText: layout.hasText)
+            CarouselCardView(card: card, index: index, count: cards.count, textHeight: layout.textHeight)
         }
         for cardView in cardViews {
             pageStack.addArrangedSubview(cardView)
