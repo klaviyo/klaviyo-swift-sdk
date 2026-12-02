@@ -35,7 +35,6 @@ extension Event {
                      valueCurrency: valueCurrency,
                      time: time,
                      uniqueId: uniqueId,
-                     priority: priority,
-                     service: metric.service)
+                     priority: priority)
     }
 }

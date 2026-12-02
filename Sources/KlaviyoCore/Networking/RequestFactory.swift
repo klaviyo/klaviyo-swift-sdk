@@ -148,8 +148,7 @@ public enum RequestFactory {
                 valueCurrency: stamped.valueCurrency,
                 time: stamped.time,
                 uniqueId: stamped.uniqueId,
-                pushToken: pushToken,
-                service: stamped.metric.service
+                pushToken: pushToken
             ))
     }
 

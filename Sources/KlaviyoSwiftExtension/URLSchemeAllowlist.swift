@@ -3,6 +3,12 @@
 //  klaviyo-swift-sdk
 //
 
+// NOTE: KlaviyoCore carries the authoritative copy of this constant
+// (Sources/KlaviyoCore/Utils/URLSchemeAllowlist.swift). This internal copy exists
+// because KlaviyoSwiftExtension cannot depend on KlaviyoCore (NSE/share-extension
+// sandbox restriction). The two copies are intentionally kept in sync. If you
+// change the set here, mirror the change there.
+
 import Foundation
 
 /// URL schemes allowed for the `open_url` push action.
@@ -14,12 +20,4 @@ import Foundation
 /// Note: `smsto:` is intentionally excluded (unlike the Android SDK). iOS Messages only
 /// registers `sms:`; `smsto:` has no iOS handler, so `UIApplication.shared.open(_:)` would
 /// no-op. Use `sms:` for SMS on iOS.
-package let openUrlAllowedSchemes: Set<String> = ["http", "https", "mailto", "tel", "sms"]
-
-package extension URL {
-    /// True if this URL's scheme is in ``openUrlAllowedSchemes``. Shared so the `open_url`
-    /// gate on push action buttons and `web_url` can never diverge from each other.
-    var hasAllowedOpenUrlScheme: Bool {
-        scheme.map { openUrlAllowedSchemes.contains($0.lowercased()) } ?? false
-    }
-}
+let openUrlAllowedSchemes: Set<String> = ["http", "https", "mailto", "tel", "sms"]
