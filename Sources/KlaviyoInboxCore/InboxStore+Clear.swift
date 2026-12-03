@@ -18,7 +18,7 @@ extension InboxStore {
     package func clear(companyID: String) async throws -> Int {
         let removed = try await perform { context in
             defer { context.reset() }
-            let predicate = NSPredicate(format: "%K == %@", InboxStoreModel.Key.companyID, companyID)
+            let predicate = NSPredicate(format: "%K == %@", InboxStoreModel.Columns.companyID, companyID)
             return try Self.batchDelete(matching: predicate, in: context)
         }
         if removed > 0 { changeSignal.post() }

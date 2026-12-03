@@ -11,12 +11,12 @@ import OSLog
 
 /// A position in a company's messages: the sort position of the last message on a page.
 package struct InboxStoreCursor: Equatable {
-    package var sentAt: Date
-    package var transmissionID: String
+    package var createdAt: Date
+    package var id: String
 
-    package init(sentAt: Date, transmissionID: String) {
-        self.sentAt = sentAt
-        self.transmissionID = transmissionID
+    package init(createdAt: Date, id: String) {
+        self.createdAt = createdAt
+        self.id = id
     }
 }
 
@@ -33,16 +33,15 @@ package struct InboxStorePage: Equatable {
 }
 
 extension InboxStore {
-    /// One page of the company's messages, newest first by `sentAt`, then `transmissionID`.
-    /// Pages by keyset, so a message captured or removed between pages never shifts a page boundary.
+    /// One page of the company's messages, newest first by `createdAt`, then `id`. Pinned messages sort
+    /// first. Pages by keyset, so a message captured or removed between pages never shifts a page boundary.
     ///
     /// `isRead` and `isArchived` narrow the page to messages in that state; nil matches either. Both are
     /// applied by the fetch, so a page is always `limit` matching messages when that many exist, and the
-    /// cursor it returns continues the same filtered walk.
+    /// cursor it returns continues the same filtered walk. Soft-deleted messages are never returned.
     ///
-    /// A stored row that cannot be decoded, such as one written by an older `InboxRecord`, is skipped and
-    /// logged, so it cannot keep the rest of the inbox from loading. The page can then hold fewer than
-    /// `limit` messages while `next` is still set.
+    /// A stored row that cannot be decoded is skipped and logged, so it cannot keep the rest of the inbox
+    /// from loading. The page can then hold fewer than `limit` messages while `next` is still set.
     package func page(
         companyID: String,
         limit: Int,
@@ -53,27 +52,39 @@ extension InboxStore {
         guard limit > 0 else { return InboxStorePage(messages: [], next: nil) }
         return try await perform { context in
             defer { context.reset() }
-            typealias Key = InboxStoreModel.Key
+            typealias Columns = InboxStoreModel.Columns
             let request = NSFetchRequest<NSManagedObject>(entityName: InboxStoreModel.entityName)
-            var predicates = [NSPredicate(format: "%K == %@", Key.companyID, companyID)]
+            var predicates = [
+                NSPredicate(format: "%K == %@", Columns.companyID, companyID),
+                NSPredicate(format: "%K == nil", Columns.deletedAt)
+            ]
             if let after {
                 predicates.append(NSPredicate(
                     format: "%K < %@ OR (%K == %@ AND %K < %@)",
-                    Key.sentAt, after.sentAt as NSDate,
-                    Key.sentAt, after.sentAt as NSDate,
-                    Key.transmissionID, after.transmissionID
+                    Columns.createdAt, after.createdAt as NSDate,
+                    Columns.createdAt, after.createdAt as NSDate,
+                    Columns.id, after.id
                 ))
             }
             if let isRead {
-                predicates.append(NSPredicate(format: "%K == %@", Key.isRead, NSNumber(value: isRead)))
+                if isRead {
+                    predicates.append(NSPredicate(format: "%K != nil", Columns.readAt))
+                } else {
+                    predicates.append(NSPredicate(format: "%K == nil", Columns.readAt))
+                }
             }
             if let isArchived {
-                predicates.append(NSPredicate(format: "%K == %@", Key.isArchived, NSNumber(value: isArchived)))
+                if isArchived {
+                    predicates.append(NSPredicate(format: "%K != nil", Columns.dismissedAt))
+                } else {
+                    predicates.append(NSPredicate(format: "%K == nil", Columns.dismissedAt))
+                }
             }
             request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
             request.sortDescriptors = [
-                NSSortDescriptor(key: Key.sentAt, ascending: false),
-                NSSortDescriptor(key: Key.transmissionID, ascending: false)
+                NSSortDescriptor(key: Columns.pinned, ascending: false),
+                NSSortDescriptor(key: Columns.createdAt, ascending: false),
+                NSSortDescriptor(key: Columns.id, ascending: false)
             ]
             // One extra row tells whether another page exists, without a second query.
             request.fetchLimit = limit + 1
@@ -91,11 +102,13 @@ extension InboxStore {
     package func unreadCount(companyID: String) async throws -> Int {
         try await perform { context in
             defer { context.reset() }
+            typealias Columns = InboxStoreModel.Columns
             let request = NSFetchRequest<NSManagedObject>(entityName: InboxStoreModel.entityName)
             request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-                NSPredicate(format: "%K == %@", InboxStoreModel.Key.companyID, companyID),
-                NSPredicate(format: "%K == %@", InboxStoreModel.Key.isRead, NSNumber(value: false)),
-                NSPredicate(format: "%K == %@", InboxStoreModel.Key.isArchived, NSNumber(value: false))
+                NSPredicate(format: "%K == %@", Columns.companyID, companyID),
+                NSPredicate(format: "%K == nil", Columns.readAt),
+                NSPredicate(format: "%K == nil", Columns.dismissedAt),
+                NSPredicate(format: "%K == nil", Columns.deletedAt)
             ])
             return try context.count(for: request)
         }
@@ -114,14 +127,14 @@ extension InboxStore {
         }
     }
 
-    /// Built from the stored `sentAt`, the value the query orders by, so the cursor can never
-    /// disagree with how `capture` derived it.
+    /// Built from the stored `createdAt`, the value the query orders by, so the cursor can never
+    /// disagree with how an insert derived it.
     private static func cursor(after object: NSManagedObject) throws -> InboxStoreCursor {
-        typealias Key = InboxStoreModel.Key
-        guard let sentAt = object.value(forKey: Key.sentAt) as? Date,
-              let transmissionID = object.value(forKey: Key.transmissionID) as? String else {
+        typealias Columns = InboxStoreModel.Columns
+        guard let createdAt = object.value(forKey: Columns.createdAt) as? Date,
+              let id = object.value(forKey: Columns.id) as? String else {
             throw InboxStoreError.unavailable
         }
-        return InboxStoreCursor(sentAt: sentAt, transmissionID: transmissionID)
+        return InboxStoreCursor(createdAt: createdAt, id: id)
     }
 }
