@@ -75,15 +75,17 @@ enum InboxServerParser {
     /// The raw `page[cursor]` value from `links.next`, still percent-encoded and never decoded.
     /// Null or absent means the end. A link with no cursor is malformed.
     private static func parseNextCursor(_ links: Any?) throws -> String? {
-        guard let links = links as? [String: Any],
-              let next = links["next"], !(next is NSNull) else { return nil }
+        guard let links, !(links is NSNull) else { return nil }
+        // A present `links` of the wrong type is malformed, not "no next page".
+        guard let links = links as? [String: Any] else { throw Malformed() }
+        guard let next = links["next"], !(next is NSNull) else { return nil }
         // Manual split: URLComponents re-encodes input it dislikes, which would corrupt the cursor.
         guard let link = next as? String,
               let queryStart = link.firstIndex(of: "?") else { throw Malformed() }
         let query = link[link.index(after: queryStart)...].split(separator: "#", maxSplits: 1).first ?? ""
-        let names: Set<Substring> = ["page%5Bcursor%5D", "page%5bcursor%5d", "page[cursor]"]
+        let names: Set = ["page%5bcursor%5d", "page[cursor]"]
         let pair = query.split(separator: "&").first { part in
-            names.contains(part.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)[0])
+            names.contains(part.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)[0].lowercased())
         }
         guard let pair, let equals = pair.firstIndex(of: "=") else { throw Malformed() }
         let cursor = String(pair[pair.index(after: equals)...])

@@ -61,6 +61,11 @@ struct InboxServerClient {
         guard let profileId = Self.usable(profileId) else { return finish("fetch", .notReady) }
         guard Self.pageSizeRange.contains(pageSize) else { return finish("fetch", .rejected(code: nil, detail: nil)) }
 
+        // A cursor is a single query value. An empty one, or one that could add a parameter or a
+        // fragment, is a caller bug, and the transport would not catch it.
+        if let cursor, cursor.isEmpty || cursor.contains("&") || cursor.contains("#") {
+            return finish("fetch", .rejected(code: nil, detail: nil))
+        }
         var query = "profile_id=\(InboxAPITransport.encodeQueryValue(profileId))&platform=ios&page%5Bsize%5D=\(pageSize)"
         if let cursor {
             query += "&page%5Bcursor%5D=\(cursor)"
@@ -128,7 +133,16 @@ struct InboxServerClient {
             do {
                 response = try await send(token)
             } catch let error as InboxAPITransportError {
-                return Self.map(error)
+                return tokens.currentGeneration == snapshot ? Self.map(error) : .identityChanged
+            } catch is CancellationError {
+                // The transport reports URLError.cancelled as CancellationError. Only a cancelled caller
+                // stays cancelled. A session-level cancel with a live caller is a failed send.
+                if Task.isCancelled {
+                    throw CancellationError()
+                }
+                return tokens.currentGeneration == snapshot
+                    ? .unavailable(.network, retryAfter: nil)
+                    : .identityChanged
             }
             if tokens.currentGeneration != snapshot {
                 return .identityChanged
@@ -139,6 +153,7 @@ struct InboxServerClient {
                 if await tokens.isCurrent(token) {
                     await tokens.replaceRejected()
                 }
+                try Task.checkCancellation()
                 continue
             }
             let result = Self.classify(response, handle: handle)

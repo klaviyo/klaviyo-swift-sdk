@@ -117,7 +117,7 @@ struct InboxServerClientTests {
     }
 
     @Test
-    func aCursorWithInvalidCharactersNeverReachesTheTransportAsAnError() async throws {
+    func aTransportInvalidURLMapsToALocalRejection() async throws {
         let transport = FakeTransport(status: 200)
         // The real transport turns this into invalidURL, which maps to a local rejection.
         let client = InboxServerClient(
@@ -159,12 +159,14 @@ struct InboxServerClientTests {
     }
 
     @Test
-    func callerCancellationIsRethrown() async throws {
+    func callerCancellationIsRethrown() async {
         let tokens = FakeTokens()
         tokens.failure = CancellationError()
+        // Cancel from inside the call, so the task is cancelled before the error is thrown. Cancelling
+        // after creating the task races with a call that has no suspension point.
+        tokens.onToken = { withUnsafeCurrentTask { $0?.cancel() } }
         let client = makeClient(tokens: tokens, transport: FakeTransport(status: 200))
         let task = Task { try await client.fetchPage(profileId: Fixture.profileID) }
-        task.cancel()
         await #expect(throws: CancellationError.self) { _ = try await task.value }
     }
 
@@ -323,6 +325,44 @@ struct InboxServerClientTests {
             let actual17 = try await submit(FakeTransport([response(200, body)]))
             #expect(actual17 == expected, "\(body)")
         }
+    }
+
+    @Test
+    func aCancelledTransportWithALiveCallerIsAFailedSendNotCancellation() async throws {
+        let client = InboxServerClient(
+            tokens: FakeTokens(),
+            get: { _, _, _ in throw CancellationError() },
+            post: { _, _, _ in throw CancellationError() },
+            log: { _, _ in }
+        )
+        let result = try await client.fetchPage(profileId: pid)
+        #expect(result == .unavailable(.network, retryAfter: nil))
+    }
+
+    @Test
+    func aSendFailureAfterTheIdentityMovedIsIdentityChanged() async throws {
+        let tokens = FakeTokens()
+        let client = InboxServerClient(
+            tokens: tokens,
+            get: { _, _, _ in
+                tokens.bumpGeneration()
+                throw InboxAPITransportError.offline
+            },
+            post: { _, _, _ in throw InboxAPITransportError.invalidURL },
+            log: { _, _ in }
+        )
+        let result = try await client.fetchPage(profileId: pid)
+        #expect(result == .identityChanged)
+    }
+
+    @Test
+    func unusableCursorsAreRejectedLocally() async throws {
+        let transport = FakeTransport(status: 200)
+        for cursor in ["", "abc&profile_id=other", "abc#frag"] {
+            let result = try await fetch(transport, cursor: cursor)
+            #expect(result == .rejected(code: nil, detail: nil), "\(cursor.debugDescription)")
+        }
+        #expect(transport.calls.isEmpty)
     }
 }
 #endif

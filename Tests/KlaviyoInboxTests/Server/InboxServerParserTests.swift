@@ -147,5 +147,29 @@ struct InboxServerParserTests {
         let parsed = try #require(Date(iso8601: InboxServerTime.changedAt(date)))
         #expect(abs(parsed.timeIntervalSince(date)) < 0.001)
     }
+
+    @Test
+    func aPresentButWrongTypeLinksFailsThePage() {
+        #expect(parse("{\"data\":[],\"links\":[]}") == nil)
+        #expect(parse("{\"data\":[],\"links\":\"x\"}") == nil)
+        #expect(parse("{\"data\":[],\"links\":null}") != nil)
+        #expect(parse("{\"data\":[]}") != nil)
+    }
+
+    @Test
+    func cursorParameterNameMatchesWhateverTheHexCase() throws {
+        let link = "https://a.klaviyo.com/x?page%5bcursor%5D=abc"
+        let page = try #require(parse(Fixture.page(next: link)))
+        #expect(page.nextCursor == "abc")
+    }
+
+    @Test
+    func timestampsWithMicrosecondsAndZParse() throws {
+        for stamp in ["2026-10-15T12:00:00.123456+00:00", "2026-10-15T12:00:00.123+00:00", "2026-10-15T12:00:00Z"] {
+            let item = Fixture.item(extra: ",\"updated_at\":\"\(stamp)\"")
+            let page = try #require(parse(Fixture.page(items: item)), "\(stamp)")
+            #expect(page.messages.first?.updatedAt != nil, "\(stamp)")
+        }
+    }
 }
 #endif
