@@ -38,11 +38,15 @@ package enum InboxPayloadParser {
         static let sendToInbox = "send_to_inbox"
     }
 
-    /// Whether the payload opts in to the Inbox with a top-level `send_to_inbox` of Boolean `true`.
-    /// Absent, `false`, numbers (including `1`) and strings do not opt in.
+    /// Whether the payload opts in to the Inbox with a top-level `send_to_inbox` of Boolean `true`, or a
+    /// string that reads `true` once trimmed and ignoring case, which is what the Android SDK accepts.
+    /// Absent, `false`, numbers (including `1`) and any other string do not opt in.
     package static func sendsToInbox(_ userInfo: [AnyHashable: Any]) -> Bool {
-        guard let number = PayloadValue.dictionary(userInfo)?[Key.sendToInbox] as? NSNumber,
-              CFGetTypeID(number) == CFBooleanGetTypeID() else { return false }
+        let value = PayloadValue.dictionary(userInfo)?[Key.sendToInbox]
+        if let string = value as? String {
+            return string.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "true"
+        }
+        guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else { return false }
         return number.boolValue
     }
 

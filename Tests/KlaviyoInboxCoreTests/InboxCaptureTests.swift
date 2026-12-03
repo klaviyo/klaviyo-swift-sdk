@@ -33,16 +33,16 @@ struct InboxCaptureTests {
         #expect(sink.records.first?.receivedAt == now)
     }
 
-    @Test
-    func sendToInboxTrueReachesTheSink() async {
+    @Test(arguments: ["true", #""true""#, #""TRUE""#, #""TrUe""#, #"" true ""#])
+    func sendToInboxTrueReachesTheSink(value: String) async {
         let sink = RecordingInboxCaptureSink(result: .captured)
-        let userInfo = InboxPayloadFixtures.userInfo(InboxPayloadFixtures.minimal(sendToInbox: "true"))
+        let userInfo = InboxPayloadFixtures.userInfo(InboxPayloadFixtures.minimal(sendToInbox: value))
         let result = await makeCapture(sink: sink).capture(userInfo: userInfo)
         #expect(result == .captured)
         #expect(sink.records.count == 1)
     }
 
-    @Test(arguments: [nil, "false", "0", "1", "2", "-1", "null", #""true""#, #""TRUE""#, #""1""#, "{}"] as [String?])
+    @Test(arguments: [nil, "false", "0", "1", "2", "-1", "null", #""false""#, #""1""#, #""yes""#, #""""#, "{}"] as [String?])
     func absentOrNonTrueSendToInboxIsSkippedWithoutCallingTheSink(value: String?) async {
         let sink = RecordingInboxCaptureSink()
         let userInfo = InboxPayloadFixtures.userInfo(InboxPayloadFixtures.minimal(sendToInbox: value))
