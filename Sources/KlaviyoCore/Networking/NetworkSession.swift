@@ -17,7 +17,7 @@ public func createEmphemeralSession(protocolClasses: [AnyClass] = URLProtocolOve
         "X-Klaviyo-Mobile": NetworkSession.mobileHeader
     ]
     configuration.protocolClasses = protocolClasses
-    return URLSession(configuration: configuration)
+    return URLSession(configuration: configuration, delegate: AuthenticatedRedirectGuard(), delegateQueue: nil)
 }
 
 public struct NetworkSession {
