@@ -39,8 +39,8 @@ enum InboxClickEvent {
 
     /// Builds the click event for a tap on `message`.
     ///
-    /// A button click reports `action`'s destination and label. A click without an action reports the
-    /// message's default destination. The message's `$message`, `Message Type` and `Message Name` are
+    /// A button click reports the button's action and label. A click without a button reports the
+    /// message's default action. The message's `$message`, `Message Type` and `Message Name` are
     /// copied from its stored `_k` when present.
     ///
     /// `properties` are added first and the SDK's own properties after them. A custom key that matches a
@@ -58,7 +58,7 @@ enum InboxClickEvent {
             return nil
         }
 
-        let destination = action?.destination ?? message.defaultDestination
+        let destination = action ?? message.defaultAction
         let url = destination.url?.absoluteString.nilIfEmpty
 
         if let url, url.count > Limit.actionURL {
@@ -66,7 +66,9 @@ enum InboxClickEvent {
             return nil
         }
 
-        let label = action?.label
+        let label = action.flatMap { selected in
+            message.actionButtons.first { $0.id == selected.id }?.label
+        }
 
         if let label, label.count > Limit.buttonLabel {
             log("Inbox click button label is too long, ignoring")
@@ -174,8 +176,8 @@ extension MobileInbox {
         guard let message = try await storedMessage(id: messageID) else { return false }
         let action: InboxAction?
         if let actionID {
-            guard let match = message.actions.first(where: { $0.id == actionID }) else { return false }
-            action = match
+            guard let match = message.actionButtons.first(where: { $0.id == actionID }) else { return false }
+            action = match.action
         } else {
             action = nil
         }
