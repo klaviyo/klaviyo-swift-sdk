@@ -77,7 +77,7 @@ package enum InboxAPITransport {
 
     /// `true` when `query` is safe to assign to `URLComponents.percentEncodedQuery`, which traps
     /// (rather than throws) on a space, a bare `%`, or any non-ASCII or control character.
-    static func isValidPercentEncodedQuery(_ query: String) -> Bool {
+    package static func isValidPercentEncodedQuery(_ query: String) -> Bool {
         let scalars = Array(query.unicodeScalars)
         var index = 0
         while index < scalars.count {
