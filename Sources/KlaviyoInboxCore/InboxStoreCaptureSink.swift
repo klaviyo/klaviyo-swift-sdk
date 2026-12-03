@@ -7,7 +7,7 @@
 
 import Foundation
 
-/// The sink production capture uses: files each record in the shared App Group store under the company
+/// The sink production capture uses: files each push in the shared App Group store under the company
 /// the push itself names (`_k.c`).
 ///
 /// Nothing has to run first. The store is created lazily, on the first capture, so a push delivered before
@@ -19,7 +19,7 @@ package struct InboxStoreCaptureSink: InboxCaptureSink {
         self.store = store
     }
 
-    package func capture(_ record: InboxRecord) async -> InboxCaptureResult {
-        await store().capture(record, companyID: record.attribution.companyID)
+    package func capture(_ push: ParsedPush) async -> InboxCaptureResult {
+        await store().capture(push)
     }
 }

@@ -14,13 +14,13 @@ import KlaviyoInboxCore
 /// Reads cover the company the SDK was initialized with this session. Before `initialize`, a page is
 /// empty. Every call is safe from the main thread, and a store failure surfaces as ``InboxError``.
 public struct MobileInbox: Sendable {
-    fileprivate let store: InboxStore
+    let store: InboxStore
     /// The company this session was initialized with, or nil before `initialize`.
-    fileprivate let companyID: @Sendable () -> String?
+    let companyID: @Sendable () -> String?
     private let makeChanges: @Sendable () -> AsyncStream<Void>
     /// Runs before every read or change of the store. Production applies a pending profile reset here, so
     /// no call sees the previous profile's messages. A throw stops the call.
-    fileprivate let beforeAccess: @Sendable () async throws -> Void
+    let beforeAccess: @Sendable () async throws -> Void
     /// Hands a click event to the SDK's analytics. Injected so tests can capture it.
     let dispatchClick: @Sendable (Event) -> Void
 

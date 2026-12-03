@@ -7,7 +7,6 @@
 
 @testable import KlaviyoInbox
 import Foundation
-import KlaviyoFoundation
 import KlaviyoInboxCore
 import KlaviyoInboxTestSupport
 #if canImport(Testing)
@@ -18,134 +17,142 @@ struct InboxMessageMappingTests {
     private let base = InboxStoreFixtures.baseDate
 
     private func stored(
-        _ tm: String = "tm-1",
+        _ messageID: String = "tm-1",
         isRead: Bool = false,
         isArchived: Bool = false
     ) -> StoredInboxMessage {
-        let sent = base.addingTimeInterval(1)
-        let received = base.addingTimeInterval(5)
-        let record = InboxStoreFixtures.record(tm: tm, sentAt: sent, receivedAt: received)
+        let createdAt = base.addingTimeInterval(1)
+        let receivedAt = base.addingTimeInterval(5)
+        let envelope = InboxStoreFixtures.envelope(id: messageID, createdAt: createdAt)
         return StoredInboxMessage(
-            id: tm,
-            record: record,
-            isRead: isRead,
-            isArchived: isArchived,
-            sentAt: sent,
-            receivedAt: received
+            id: messageID,
+            companyID: InboxStoreFixtures.company,
+            payload: InboxStoredPayload(
+                envelope: envelope,
+                attribution: Data(#"{"tm":"\#(messageID)","pt":"device-token"}"#.utf8)
+            ),
+            state: InboxEnvelope.State(
+                readAt: isRead ? base : nil,
+                dismissedAt: isArchived ? base : nil
+            ),
+            receivedAt: receivedAt
         )
     }
 
-    /// The raw values are what hosts compare against, so they are pinned here, and every push action type
-    /// has to have a public counterpart.
     @Test
     func theDestinationTypesAreTheStablePushActionTypes() {
         #expect(InboxDestinationType.openApp.rawValue == "open_app")
         #expect(InboxDestinationType.deepLink.rawValue == "deep_link")
         #expect(InboxDestinationType.openUrl.rawValue == "open_url")
-        let publicValues: Set<String> = [
-            InboxDestinationType.openApp.rawValue,
-            InboxDestinationType.deepLink.rawValue,
-            InboxDestinationType.openUrl.rawValue
-        ]
-        for action in [ActionType.openApp, .deepLink, .openUrl] {
-            #expect(publicValues.contains(action.rawValue))
-        }
     }
 
     @Test
-    func theStoredAttributionCarriesOver() throws {
-        let message = InboxMessage(stored())
-        let data = try #require(message.attributionJSON)
-        let json = try JSONSerialization.jsonObject(with: data)
-        let object = try #require(json as? [String: Any])
-        #expect(object["tm"] as? String == "tm-1")
-        #expect(object["pt"] == nil)
+    func everyEnumLikeNameIsTheSchemaValue() {
+        #expect(InboxChannel.push.rawValue == "push")
+        #expect(InboxChannel.email.rawValue == "email")
+        #expect(InboxChannel.sms.rawValue == "sms")
+        #expect(InboxChannel.rcs.rawValue == "rcs")
+        #expect(InboxChannel.whatsapp.rawValue == "whatsapp")
+        #expect(InboxChannel.inApp.rawValue == "in_app")
+        #expect(InboxChannel.api.rawValue == "api")
+        #expect(InboxChannel.manual.rawValue == "manual")
+        #expect(InboxChannel.native.rawValue == "native")
+        #expect(InboxSourceMode.native.rawValue == "native")
+        #expect(InboxSourceMode.derived.rawValue == "derived")
+        #expect(InboxSourceMode.linked.rawValue == "linked")
+        #expect(InboxClassificationType.promotional.rawValue == "promotional")
+        #expect(InboxClassificationType.transactional.rawValue == "transactional")
+        #expect(InboxClassificationType.account.rawValue == "account")
+        #expect(InboxClassificationType.system.rawValue == "system")
+        #expect(InboxContentFormat.blocks.rawValue == "blocks")
+        #expect(InboxContentFormat.htmlHosted.rawValue == "html_hosted")
+        #expect(InboxContentFormat.linkOut.rawValue == "link_out")
+        #expect(InboxTemplate.card.rawValue == "card")
+        #expect(InboxTemplate.listItem.rawValue == "list_item")
+        #expect(InboxTemplate.banner.rawValue == "banner")
+        #expect(InboxConsentBasis.inboxOptIn.rawValue == "inbox_optin")
+        #expect(InboxConsentBasis.sourceChannelConsent.rawValue == "source_channel_consent")
+        #expect(InboxConsentBasis.transactional.rawValue == "transactional")
     }
 
     @Test
-    func contentFieldsCarryOver() {
+    func theEnvelopeMapsFieldForField() {
         let message = InboxMessage(stored())
         #expect(message.id == "tm-1")
-        #expect(message.title == "Sale")
-        #expect(message.body == "50% off")
-        #expect(message.mediaURL == URL(string: "https://example.com/i.png"))
-        #expect(message.mediaType == "png")
-        #expect(message.customData == ["k1": "v1"])
-    }
-
-    @Test
-    func timestampsCarryOver() {
-        let message = InboxMessage(stored())
-        #expect(message.sentAt == base.addingTimeInterval(1))
+        #expect(message.createdAt == base.addingTimeInterval(1))
+        #expect(message.source.channel == .push)
+        #expect(message.source.mode == .derived)
+        #expect(message.classification.type == .promotional)
+        #expect(message.classification.topic == "sale")
+        #expect(message.classification.priority == 3)
+        #expect(message.classification.extras == ["k1": "v1"])
+        #expect(message.content.title == "Sale")
+        #expect(message.content.preview == "50% off")
+        #expect(message.content.imageURL == URL(string: "https://example.com/i.png"))
+        #expect(message.content.format == .blocks)
+        #expect(message.presentation.template == .card)
+        #expect(message.consent.basis == .sourceChannelConsent)
         #expect(message.receivedAt == base.addingTimeInterval(5))
     }
 
     @Test
-    func theDefaultDestinationAndEachActionKeepTheirTypeAndURL() {
+    func theTextAndButtonBlocksMapWithTheirActions() {
         let message = InboxMessage(stored())
-        #expect(message.defaultDestination.type == .deepLink)
-        #expect(message.defaultDestination.url == URL(string: "myapp://home"))
-        #expect(message.actions.map(\.id) == ["a1", "a2"])
-        #expect(message.actions.map(\.label) == ["Shop", "Web"])
-        #expect(message.actions.map(\.destination.type) == [.deepLink, .openUrl])
-        #expect(message.actions[1].destination.url == URL(string: "https://example.com"))
+        #expect(message.content.blocks.first == .text("50% off"))
+        let buttons = message.actionButtons
+        #expect(buttons.map(\.id) == ["a1", "a2"])
+        #expect(buttons.map(\.label) == ["Shop", "Web"])
+        #expect(buttons.map(\.action.type) == [.deepLink, .openUrl])
+        #expect(buttons[0].action.url == URL(string: "myapp://sale"))
     }
 
     @Test
-    func anOpenAppDestinationHasNoURL() {
-        var record = InboxStoreFixtures.record(tm: "tm-1")
-        record.defaultDestination = .openApp
-        let message = InboxMessage(StoredInboxMessage(
-            id: "tm-1",
-            record: record,
-            isRead: false,
-            isArchived: false,
-            sentAt: base,
-            receivedAt: base
-        ))
-        #expect(message.defaultDestination.type == .openApp)
-        #expect(message.defaultDestination.url == nil)
+    func theDefaultActionMapsFromTheEnvelope() {
+        let message = InboxMessage(stored())
+        #expect(message.defaultAction.type == .deepLink)
+        #expect(message.defaultAction.url == URL(string: "myapp://home"))
+        #expect(message.actionButtons.map(\.id) == ["a1", "a2"])
     }
 
     @Test
-    func allFourBadgeValuesCarryOver() {
-        let badge = InboxMessage(stored()).badge
-        #expect(badge?.apsBadge == 3)
-        #expect(badge?.config == "set_count")
-        #expect(badge?.value == 5)
-        #expect(badge?.notificationCount == 7)
+    func anUnknownBlockTypeSurvivesIntoThePublicModel() {
+        var stored = stored()
+        stored.payload.envelope.content.blocks = [.unknown(type: "carousel", json: Data(#"{"type":"carousel"}"#.utf8))]
+        guard case let .unknown(type, json) = InboxMessage(stored).content.blocks.first else {
+            Issue.record("the unknown block should survive")
+            return
+        }
+        #expect(type == "carousel")
+        #expect(json == Data(#"{"type":"carousel"}"#.utf8))
     }
 
     @Test
-    func aPushWithNoBadgeHasNoBadge() {
-        var record = InboxStoreFixtures.record(tm: "tm-1")
-        record.badge = nil
-        let message = InboxMessage(StoredInboxMessage(
-            id: "tm-1",
-            record: record,
-            isRead: false,
-            isArchived: false,
-            sentAt: base,
-            receivedAt: base
-        ))
-        #expect(message.badge == nil)
+    func anUnknownChannelSurvivesIntoThePublicModel() {
+        var stored = stored()
+        stored.payload.envelope.source.channel = "carrier_pigeon"
+        let message = InboxMessage(stored)
+        #expect(message.source.channel.rawValue == "carrier_pigeon")
+        #expect(message.source.channel != .push)
     }
 
     @Test
-    func readAndArchivedStateCarryOverIndependently() {
+    func readAndArchivedComeFromTheStateTimestamps() {
         let readOnly = InboxMessage(stored(isRead: true, isArchived: false))
         let archivedOnly = InboxMessage(stored(isRead: false, isArchived: true))
         #expect(readOnly.isRead)
         #expect(!readOnly.isArchived)
         #expect(!archivedOnly.isRead)
         #expect(archivedOnly.isArchived)
+        #expect(readOnly.state.readAt == base)
+        #expect(archivedOnly.state.dismissedAt == base)
     }
 
     @Test
-    func aCapturedMessageHasTheCapturedSourceAndNoCollapseID() {
+    func theAttributionIsAvailableToClickEventsButNotPublic() throws {
         let message = InboxMessage(stored())
-        #expect(message.source == .captured)
-        #expect(message.collapseID == nil)
+        let data = try #require(message.attributionJSON)
+        let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(object["tm"] as? String == "tm-1")
     }
 
     @Test

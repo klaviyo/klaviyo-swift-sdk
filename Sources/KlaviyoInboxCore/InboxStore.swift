@@ -17,7 +17,7 @@ import OSLog
 // `@unchecked Sendable`: the only mutable state lives in `Stack`, and is touched only on the context's
 // serial queue. The stored closures are never mutated after init.
 package final class InboxStore: InboxCapturing, @unchecked Sendable {
-    /// Messages kept per company; the oldest by `sentAt` are removed beyond this.
+    /// Messages kept per company; the oldest by sort time are removed beyond this.
     package static let defaultMaxMessages = 100
     package static let storeFileName = "klaviyo-inbox.sqlite"
 
@@ -65,19 +65,20 @@ package final class InboxStore: InboxCapturing, @unchecked Sendable {
 
     // MARK: - Capture
 
-    package func capture(_ record: InboxRecord, companyID: String) async -> InboxCaptureResult {
+    package func capture(_ push: ParsedPush) async -> InboxCaptureResult {
         do {
-            let payload = try JSONEncoder().encode(record)
-            // `record.receivedAt` is stamped from the injectable clock when the push is captured, so it is
-            // the moment the device first saw the message; a replay is a duplicate and never reaches here.
-            let receivedAt = record.receivedAt
+            let payload = try InboxStoredPayload(
+                envelope: push.envelope,
+                attribution: push.attribution,
+                extras: push.extras
+            ).encoded()
             let result = try await perform { context in
                 defer { context.reset() }
                 let result = try Self.insert(
-                    record,
+                    push.envelope,
                     payload: payload,
-                    sentAt: record.sentAt,
-                    companyID: companyID,
+                    receivedAt: self.now(),
+                    companyID: push.companyID,
                     into: context
                 )
                 // Only a fresh insert can push the company over the limit; a replay never deletes. The message
@@ -85,7 +86,7 @@ package final class InboxStore: InboxCapturing, @unchecked Sendable {
                 // capture trims everything beyond the limit.
                 if result == .captured {
                     do {
-                        try Self.trim(companyID: companyID, keeping: self.maxMessages, in: context)
+                        try Self.trim(companyID: push.companyID, keeping: self.maxMessages, in: context)
                     } catch {
                         if #available(iOS 14.0, *) {
                             Logger.mobileInboxStore.warning(
@@ -106,15 +107,19 @@ package final class InboxStore: InboxCapturing, @unchecked Sendable {
         }
     }
 
-    private static func insert(
-        _ record: InboxRecord,
+    /// Inserts a fresh message, or reports a duplicate when the `id` or the `dedupeKey` is already stored.
+    /// A push captured locally and the server's copy of the same send carry the same `source.dedupe_key`,
+    /// so the second one to arrive collapses onto the first row.
+    static func insert(
+        _ envelope: InboxEnvelope,
         payload: Data,
-        sentAt: Date,
+        receivedAt: Date,
         companyID: String,
         into context: NSManagedObjectContext
     ) throws -> InboxCaptureResult {
-        let transmissionID = record.attribution.transmissionID
-        if try exists(transmissionID: transmissionID, in: context) { return .duplicate }
+        if try exists(id: envelope.id, dedupeKey: envelope.source.dedupeKey, in: context) {
+            return .duplicate
+        }
 
         guard let entity = NSEntityDescription.entity(
             forEntityName: InboxStoreModel.entityName,
@@ -122,63 +127,89 @@ package final class InboxStore: InboxCapturing, @unchecked Sendable {
         ) else {
             throw InboxStoreError.unavailable
         }
-        typealias Key = InboxStoreModel.Key
+        typealias Columns = InboxStoreModel.Columns
         let message = NSManagedObject(entity: entity, insertInto: context)
-        message.setValue(companyID, forKey: Key.companyID)
-        message.setValue(transmissionID, forKey: Key.transmissionID)
-        message.setValue(sentAt, forKey: Key.sentAt)
-        message.setValue(record.receivedAt, forKey: Key.receivedAt)
-        message.setValue(payload, forKey: Key.payload)
+        message.setValue(companyID, forKey: Columns.companyID)
+        message.setValue(envelope.id, forKey: Columns.id)
+        message.setValue(envelope.createdAt ?? receivedAt, forKey: Columns.createdAt)
+        message.setValue(receivedAt, forKey: Columns.receivedAt)
+        message.setValue(envelope.expiresAt, forKey: Columns.expiresAt)
+        message.setValue(envelope.source.channel, forKey: Columns.channel)
+        message.setValue(envelope.classification.type, forKey: Columns.classificationType)
+        message.setValue(envelope.classification.topic, forKey: Columns.topic)
+        message.setValue(envelope.classification.priority, forKey: Columns.priority)
+        message.setValue(envelope.state.pinned, forKey: Columns.pinned)
+        message.setValue(envelope.state.readAt, forKey: Columns.readAt)
+        message.setValue(envelope.state.dismissedAt, forKey: Columns.dismissedAt)
+        message.setValue(envelope.state.deletedAt, forKey: Columns.deletedAt)
+        message.setValue(envelope.source.dedupeKey, forKey: Columns.dedupeKey)
+        message.setValue(payload, forKey: Columns.payload)
         do {
             try context.save()
         } catch {
             context.rollback()
-            // Another writer may have inserted the same `tm` between the check and the save.
-            if try exists(transmissionID: transmissionID, in: context) { return .duplicate }
+            // Another writer may have inserted the same `id` or `dedupeKey` between the check and the save.
+            if try exists(id: envelope.id, dedupeKey: envelope.source.dedupeKey, in: context) {
+                return .duplicate
+            }
             throw error
         }
         return .captured
     }
 
-    private static func exists(transmissionID: String, in context: NSManagedObjectContext) throws -> Bool {
+    /// Whether a row with this `id`, or with this non-nil `dedupeKey`, is already stored.
+    static func exists(id: String, dedupeKey: String?, in context: NSManagedObjectContext) throws -> Bool {
+        typealias Columns = InboxStoreModel.Columns
+        var predicates = [NSPredicate(format: "%K == %@", Columns.id, id)]
+        if let dedupeKey, !dedupeKey.isEmpty {
+            predicates = [NSCompoundPredicate(orPredicateWithSubpredicates: predicates + [
+                NSPredicate(format: "%K == %@", Columns.dedupeKey, dedupeKey)
+            ])]
+        }
         let request = NSFetchRequest<NSManagedObject>(entityName: InboxStoreModel.entityName)
-        request.predicate = NSPredicate(format: "%K == %@", InboxStoreModel.Key.transmissionID, transmissionID)
+        request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
         request.fetchLimit = 1
         return try context.count(for: request) > 0
     }
 
     // MARK: - Read
 
+    /// The stored message with `id`, regardless of company. Nil when there is none.
     package func message(id: String) async throws -> StoredInboxMessage? {
         try await perform { context in
             defer { context.reset() }
-            let request = NSFetchRequest<NSManagedObject>(entityName: InboxStoreModel.entityName)
-            request.predicate = NSPredicate(format: "%K == %@", InboxStoreModel.Key.transmissionID, id)
-            request.fetchLimit = 1
-            guard let object = try context.fetch(request).first else { return nil }
+            guard let object = try Self.object(id: id, companyID: nil, in: context) else { return nil }
             return try Self.storedMessage(from: object)
         }
     }
 
     static func storedMessage(from object: NSManagedObject) throws -> StoredInboxMessage {
-        typealias Key = InboxStoreModel.Key
-        guard let payload = object.value(forKey: Key.payload) as? Data,
-              let transmissionID = object.value(forKey: Key.transmissionID) as? String else {
+        typealias Columns = InboxStoreModel.Columns
+        guard let payload = object.value(forKey: Columns.payload) as? Data,
+              let id = object.value(forKey: Columns.id) as? String,
+              let companyID = object.value(forKey: Columns.companyID) as? String,
+              let receivedAt = object.value(forKey: Columns.receivedAt) as? Date else {
             throw InboxStoreError.unavailable
         }
-        guard let sentAt = object.value(forKey: Key.sentAt) as? Date,
-              let receivedAt = object.value(forKey: Key.receivedAt) as? Date else {
-            throw InboxStoreError.unavailable
-        }
-        return try StoredInboxMessage(
-            id: transmissionID,
-            record: JSONDecoder().decode(InboxRecord.self, from: payload),
-            isRead: object.value(forKey: Key.isRead) as? Bool ?? false,
-            isArchived: object.value(forKey: Key.isArchived) as? Bool ?? false,
-            sentAt: sentAt,
+        let stored = try InboxStoredPayload.decoded(from: payload)
+        let state = InboxEnvelope.State(
+            seenAt: stored.envelope.state.seenAt,
+            readAt: object.value(forKey: Columns.readAt) as? Date,
+            dismissedAt: object.value(forKey: Columns.dismissedAt) as? Date,
+            deletedAt: object.value(forKey: Columns.deletedAt) as? Date,
+            pinned: object.value(forKey: Columns.pinned) as? Bool ?? false
+        )
+        return StoredInboxMessage(
+            id: id,
+            companyID: companyID,
+            payload: InboxStoredPayload(
+                envelope: stored.envelope,
+                attribution: stored.attribution,
+                extras: stored.extras
+            ),
+            state: state,
             receivedAt: receivedAt,
-            updatedAt: object.value(forKey: Key.updatedAt) as? Date,
-            expiresAt: object.value(forKey: Key.expiresAt) as? Date
+            updatedAt: object.value(forKey: Columns.updatedAt) as? Date
         )
     }
 

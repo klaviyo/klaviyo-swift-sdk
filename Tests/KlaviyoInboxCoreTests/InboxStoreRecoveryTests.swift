@@ -63,16 +63,16 @@ struct InboxStoreRecoveryTests {
         return copy
     }
 
-    private func writeStore(model: NSManagedObjectModel, transmissionIDs: [String]) throws {
-        try InboxStoreFixtures.writeStore(model: model, transmissionIDs: transmissionIDs, in: appGroup)
+    private func writeStore(model: NSManagedObjectModel, ids: [String]) throws {
+        try InboxStoreFixtures.writeStore(model: model, ids: ids, in: appGroup)
     }
 
     private func journalMode(at url: URL) -> String? {
-        var db: OpaquePointer?
-        guard sqlite3_open_v2(url.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { return nil }
-        defer { sqlite3_close(db) }
+        var database: OpaquePointer?
+        guard sqlite3_open_v2(url.path, &database, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { return nil }
+        defer { sqlite3_close(database) }
         var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(db, "PRAGMA journal_mode;", -1, &statement, nil) == SQLITE_OK else { return nil }
+        guard sqlite3_prepare_v2(database, "PRAGMA journal_mode;", -1, &statement, nil) == SQLITE_OK else { return nil }
         defer { sqlite3_finalize(statement) }
         guard sqlite3_step(statement) == SQLITE_ROW, let text = sqlite3_column_text(statement, 0) else {
             return nil
@@ -86,7 +86,7 @@ struct InboxStoreRecoveryTests {
     func missingAppGroupIdentifierFailsWithoutThrowing() async {
         let group = InboxAppGroup(identifier: { nil }, containerURL: { _ in URL(fileURLWithPath: "/tmp") })
         let store = makeStore(group: group)
-        let result = await store.capture(InboxStoreFixtures.record(tm: "tm-1"), companyID: company)
+        let result = await store.capture(InboxStoreFixtures.push(tm: "tm-1"))
         #expect(result == .failed)
     }
 
@@ -94,7 +94,7 @@ struct InboxStoreRecoveryTests {
     func unreachableContainerFailsWithoutThrowing() async {
         let group = InboxAppGroup(identifier: { "group.test" }, containerURL: { _ in nil })
         let store = makeStore(group: group)
-        let result = await store.capture(InboxStoreFixtures.record(tm: "tm-1"), companyID: company)
+        let result = await store.capture(InboxStoreFixtures.push(tm: "tm-1"))
         #expect(result == .failed)
     }
 
@@ -181,7 +181,7 @@ struct InboxStoreRecoveryTests {
     @Test(arguments: [5, 6, 13, 6922])
     func aStoreThatKeepsFailingToOpenKeepsItsMessages(code: Int) async throws {
         let ids = ["tm-1", "tm-2"]
-        try writeStore(model: InboxStoreModel.current, transmissionIDs: ids)
+        try writeStore(model: InboxStoreModel.current, ids: ids)
         let url = try storeURL()
         let opener = InboxStoreOpener()
         let coordinator = FailingCoordinator(
@@ -203,7 +203,7 @@ struct InboxStoreRecoveryTests {
 
     @Test
     func aStoreThatFailsWithoutASQLiteCodeIsNotRebuilt() async throws {
-        try writeStore(model: InboxStoreModel.current, transmissionIDs: ["tm-1"])
+        try writeStore(model: InboxStoreModel.current, ids: ["tm-1"])
         let url = try storeURL()
         let coordinator = FailingCoordinator(
             model: InboxStoreModel.current,
@@ -229,7 +229,7 @@ struct InboxStoreRecoveryTests {
         try #require(flock(descriptor, LOCK_EX | LOCK_NB) == 0)
 
         let store = makeStore()
-        let result = await store.capture(InboxStoreFixtures.record(tm: "tm-1"), companyID: company)
+        let result = await store.capture(InboxStoreFixtures.push(tm: "tm-1"))
         #expect(result == .failed)
         let afterwards = try Data(contentsOf: url)
         #expect(afterwards == garbage)
@@ -237,7 +237,7 @@ struct InboxStoreRecoveryTests {
         // Once the lock is free, the next capture does the rebuild.
         flock(descriptor, LOCK_UN)
         let retry = makeStore()
-        let retried = await retry.capture(InboxStoreFixtures.record(tm: "tm-1"), companyID: company)
+        let retried = await retry.capture(InboxStoreFixtures.push(tm: "tm-1"))
         #expect(retried == .captured)
     }
 
@@ -266,7 +266,7 @@ struct InboxStoreRecoveryTests {
     func aCorruptStoreIsRebuiltAndCaptureWorksAfterwards() async throws {
         try writeGarbage(over: storeURL())
         let store = makeStore()
-        let result = await store.capture(InboxStoreFixtures.record(tm: "tm-1"), companyID: company)
+        let result = await store.capture(InboxStoreFixtures.push(tm: "tm-1"))
         #expect(result == .captured)
         let stored = try await store.message(id: "tm-1")
         #expect(stored != nil)
@@ -278,9 +278,9 @@ struct InboxStoreRecoveryTests {
     /// its messages are kept. Only the attribute this build does not know is dropped.
     @Test
     func aStoreFromANewerModelKeepsItsMessages() async throws {
-        try writeStore(model: newerModel(), transmissionIDs: ["tm-1"])
+        try writeStore(model: newerModel(), ids: ["tm-1"])
         let store = makeStore()
-        let result = await store.capture(InboxStoreFixtures.record(tm: "tm-2"), companyID: company)
+        let result = await store.capture(InboxStoreFixtures.push(tm: "tm-2"))
         #expect(result == .captured)
         let old = try await store.message(id: "tm-1")
         #expect(old != nil)
@@ -293,7 +293,7 @@ struct InboxStoreRecoveryTests {
     @Test
     func theStoreIsInWALMode() async throws {
         let store = makeStore()
-        _ = await store.capture(InboxStoreFixtures.record(tm: "tm-1"), companyID: company)
+        _ = await store.capture(InboxStoreFixtures.push(tm: "tm-1"))
         let url = try storeURL()
         #expect(journalMode(at: url) == "wal")
     }
@@ -301,7 +301,7 @@ struct InboxStoreRecoveryTests {
     @Test(.disabled(if: runsOnSimulator, "The simulator does not report a file protection class."))
     func storeFilesAreReadableWhileTheDeviceIsLocked() async throws {
         let store = makeStore()
-        _ = await store.capture(InboxStoreFixtures.record(tm: "tm-1"), companyID: company)
+        _ = await store.capture(InboxStoreFixtures.push(tm: "tm-1"))
         let url = try storeURL()
         for suffix in ["", "-wal", "-shm"] where FileManager.default.fileExists(atPath: url.path + suffix) {
             let item = try FileManager.default.attributesOfItem(atPath: url.path + suffix)

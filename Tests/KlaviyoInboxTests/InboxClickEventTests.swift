@@ -12,42 +12,56 @@ import Testing
 
 @Suite
 struct InboxClickEventTests {
-    private func destination(_ type: InboxDestinationType, _ url: String?) -> InboxDestination {
-        InboxDestination(type: type, url: url.flatMap { URL(string: $0) })
+    private func action(_ type: InboxDestinationType, _ url: String?) -> InboxAction {
+        InboxAction(id: "", type: type, url: url.flatMap { URL(string: $0) })
     }
 
     private static let attribution = Data(
         #"{"tm":"tm-7","$message":"msg-1","Message Type":"campaign","Message Name":"BF Sale","c":"Abc123"}"#.utf8
     )
 
+    /// A message with one message-level action and three buttons, the shape a push-derived envelope has.
     private func message(
         id: String = "tm-7",
-        defaultDestination: InboxDestination? = nil,
+        defaultAction: InboxAction? = nil,
         actions: [InboxAction]? = nil,
         attributionJSON: Data? = InboxClickEventTests.attribution
     ) -> InboxMessage {
-        InboxMessage(
+        let actions = actions ?? [
+            InboxAction(id: "shop", type: .deepLink, url: URL(string: "myapp://shop")),
+            InboxAction(id: "site", type: .openUrl, url: URL(string: "https://a.com")),
+            InboxAction(id: "open", type: .openApp, url: nil)
+        ]
+        let labels = ["Shop now", "Visit", "Open"]
+        return InboxMessage(
             id: id,
-            title: nil,
-            body: nil,
-            defaultDestination: defaultDestination ?? destination(.deepLink, "myapp://sale"),
-            mediaURL: nil,
-            mediaType: nil,
-            customData: [:],
-            actions: actions ?? [
-                InboxAction(id: "shop", label: "Shop now", destination: destination(.deepLink, "myapp://shop")),
-                InboxAction(id: "site", label: "Visit", destination: destination(.openUrl, "https://a.com")),
-                InboxAction(id: "open", label: "Open", destination: destination(.openApp, nil))
-            ],
-            sentAt: Date(),
+            source: InboxSource(
+                channel: .push,
+                mode: .derived,
+                flowID: nil,
+                campaignID: nil,
+                flowMessageID: nil,
+                sourceSendID: id,
+                dedupeKey: id
+            ),
+            classification: InboxClassification(type: .promotional, topic: nil, priority: nil, extras: [:]),
+            content: InboxContent(
+                title: "Sale",
+                blocks: zip(actions, labels).map { action, label in
+                    .button(id: action.id, label: label, action: action)
+                },
+                actions: [defaultAction ?? action(.deepLink, "myapp://sale")]
+            ),
+            presentation: InboxPresentation(template: nil),
+            state: InboxState(seenAt: nil, readAt: nil, dismissedAt: nil, deletedAt: nil, pinned: false),
+            consent: InboxConsent(subscriptionType: nil, basis: .sourceChannelConsent),
             receivedAt: Date(),
-            collapseID: nil,
-            badge: nil,
-            isRead: false,
-            isArchived: false,
-            source: .captured,
             attributionJSON: attributionJSON
         )
+    }
+
+    private func button(_ id: String, in message: InboxMessage) -> InboxAction {
+        message.actionButtons.first { $0.id == id }?.action ?? message.defaultAction
     }
 
     private func make(
@@ -71,7 +85,7 @@ struct InboxClickEventTests {
     }
 
     @Test
-    func aBodyClickReportsTheDefaultDestination() {
+    func aBodyClickReportsTheDefaultAction() {
         let event = make(message())
         #expect(property(event, "Inbox Transmission ID") == "tm-7")
         #expect(property(event, "Action Type") == "deep_link")
@@ -80,9 +94,9 @@ struct InboxClickEventTests {
     }
 
     @Test
-    func aButtonClickReportsTheButtonsDestinationAndLabel() {
+    func aButtonClickReportsTheButtonsActionAndLabel() {
         let message = message()
-        let event = make(message, action: message.actions[1])
+        let event = make(message, action: button("site", in: message))
         #expect(property(event, "Action Type") == "open_url")
         #expect(property(event, "Action URL") == "https://a.com")
         #expect(property(event, "Button Label") == "Visit")
@@ -91,7 +105,7 @@ struct InboxClickEventTests {
     @Test
     func anOpenAppButtonHasNoURL() {
         let message = message()
-        let event = make(message, action: message.actions[2])
+        let event = make(message, action: button("open", in: message))
         #expect(property(event, "Action Type") == "open_app")
         #expect(property(event, "Action URL") == nil)
         #expect(property(event, "Button Label") == "Open")
@@ -99,12 +113,9 @@ struct InboxClickEventTests {
 
     @Test
     func anUnknownDestinationTypeIsReportedAsReceived() {
-        let unknown = InboxAction(
-            id: "x",
-            label: "X",
-            destination: destination(InboxDestinationType(rawValue: "future_type"), "x://y")
-        )
-        let event = make(message(actions: [unknown]), action: unknown)
+        let unknown = InboxAction(id: "x", type: InboxDestinationType(rawValue: "future_type"), url: URL(string: "x://y"))
+        let message = message()
+        let event = make(message, action: unknown)
         #expect(property(event, "Action Type") == "future_type")
     }
 
@@ -157,7 +168,7 @@ struct InboxClickEventTests {
         let message = message()
         let event = make(
             message,
-            action: message.actions[0],
+            action: button("shop", in: message),
             properties: [
                 "Action Type": "forged",
                 "Inbox Transmission ID": "forged",
@@ -195,18 +206,29 @@ struct InboxClickEventTests {
 
     @Test
     func aURLOverTheLimitIsDropped() {
-        let long = message(defaultDestination: destination(.openUrl, "https://a.com/" + String(repeating: "x", count: 2048)))
+        let long = message(defaultAction: action(.openUrl, "https://a.com/" + String(repeating: "x", count: 2048)))
         #expect(make(long) == nil)
     }
 
     @Test
     func aButtonLabelOverTheLimitIsDropped() {
-        let action = InboxAction(
-            id: "a",
-            label: String(repeating: "x", count: 256),
-            destination: destination(.openApp, nil)
+        let long = InboxAction(id: "a", type: .openApp, url: nil)
+        var message = message(actions: [long])
+        message = InboxMessage(
+            id: message.id,
+            source: message.source,
+            classification: message.classification,
+            content: InboxContent(
+                title: message.content.title,
+                blocks: [.button(id: "a", label: String(repeating: "x", count: 256), action: long)],
+                actions: message.content.actions
+            ),
+            presentation: message.presentation,
+            state: message.state,
+            consent: message.consent,
+            receivedAt: message.receivedAt
         )
-        #expect(make(message(actions: [action]), action: action) == nil)
+        #expect(make(message, action: long) == nil)
     }
 
     @Test

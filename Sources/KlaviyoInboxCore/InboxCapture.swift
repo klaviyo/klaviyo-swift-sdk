@@ -21,14 +21,14 @@ package enum InboxCaptureResult: Equatable {
 /// Where a normalized record goes. The shared Inbox store implements this. It must not
 /// throw: any failure is reported as `.failed` so capture can never block the notification.
 package protocol InboxCaptureSink {
-    func capture(_ record: InboxRecord) async -> InboxCaptureResult
+    func capture(_ push: ParsedPush) async -> InboxCaptureResult
 }
 
 /// The sink until a store provides one: captures nothing.
 package struct NoOpInboxCaptureSink: InboxCaptureSink {
     package init() {}
 
-    package func capture(_ record: InboxRecord) async -> InboxCaptureResult {
+    package func capture(_ push: ParsedPush) async -> InboxCaptureResult {
         .skipped
     }
 }
@@ -63,46 +63,65 @@ package struct InboxCapture {
     }
 
     package func capture(userInfo: [AnyHashable: Any]) async -> InboxCaptureResult {
+        guard let push = await captureCandidate(from: userInfo) else { return .skipped }
+        let result = await captureWithinTimeout(push)
+        log(result)
+        return result
+    }
+
+    /// The push to store, or `nil` when it is not eligible. Each skip logs where it is decided.
+    private func captureCandidate(from userInfo: [AnyHashable: Any]) async -> ParsedPush? {
+        guard InboxPayloadParser.sendsToInbox(userInfo) else {
+            logSkip("Push does not set send_to_inbox; not captured to Mobile Inbox.", userInfo)
+            return nil
+        }
         guard await isAuthorized() else {
             if #available(iOS 14.0, *) {
-                Logger.mobileInboxCapture.debug("Notification permission not granted; push not captured to Mobile Inbox.")
-            }
-            return .skipped
-        }
-        guard let record = InboxPayloadParser.parse(userInfo: userInfo, receivedAt: now()) else {
-            if InboxPayloadParser.hasKlaviyoMetadata(userInfo), #available(iOS 14.0, *) {
-                Logger.mobileInboxCapture.warning(
-                    "Klaviyo push has no usable _k.tm, _k.c or _k.timestamp; not captured to Mobile Inbox."
+                Logger.mobileInboxCapture.debug(
+                    "Notification permission not granted; push not captured to Mobile Inbox."
                 )
             }
-            return .skipped
+            return nil
         }
-        let result = await captureWithinTimeout(record)
-        if #available(iOS 14.0, *) {
-            switch result {
-            case .failed:
-                Logger.mobileInboxCapture.error(
-                    "Mobile Inbox could not store a captured push; the notification is unaffected."
-                )
-            case .timedOut:
-                Logger.mobileInboxCapture.warning(
-                    "Mobile Inbox store write exceeded \(timeout)s; continuing without waiting."
-                )
-            case .captured:
-                Logger.mobileInboxCapture.debug("Push captured to Mobile Inbox.")
-            case .duplicate:
-                Logger.mobileInboxCapture.debug("Push already in Mobile Inbox (duplicate transmission); not stored again.")
-            case .skipped:
-                break
-            }
+        guard let push = InboxPayloadParser.parse(userInfo: userInfo, receivedAt: now()) else {
+            logSkip("Klaviyo push has no usable _k.tm, _k.c or _k.timestamp; not captured to Mobile Inbox.", userInfo)
+            return nil
         }
-        return result
+        return push
+    }
+
+    /// Logs a skip only for a Klaviyo push, so a push from any other sender says nothing.
+    private func logSkip(_ message: String, _ userInfo: [AnyHashable: Any]) {
+        guard InboxPayloadParser.hasKlaviyoMetadata(userInfo), #available(iOS 14.0, *) else { return }
+        Logger.mobileInboxCapture.warning("\(message, privacy: .public)")
+    }
+
+    private func log(_ result: InboxCaptureResult) {
+        guard #available(iOS 14.0, *) else { return }
+        switch result {
+        case .failed:
+            Logger.mobileInboxCapture.error(
+                "Mobile Inbox could not store a captured push; the notification is unaffected."
+            )
+        case .timedOut:
+            Logger.mobileInboxCapture.warning(
+                "Mobile Inbox store write exceeded \(timeout)s; continuing without waiting."
+            )
+        case .captured:
+            Logger.mobileInboxCapture.debug("Push captured to Mobile Inbox.")
+        case .duplicate:
+            Logger.mobileInboxCapture.debug(
+                "Push already in Mobile Inbox (duplicate transmission); not stored again."
+            )
+        case .skipped:
+            break
+        }
     }
 
     /// Returns whichever finishes first: the sink's answer or the timeout. A timed-out write is not
     /// cancelled, so it can still complete, but nothing waits for it. This is deliberately not a task
     /// group, which would wait for the slow write before returning.
-    private func captureWithinTimeout(_ record: InboxRecord) async -> InboxCaptureResult {
+    private func captureWithinTimeout(_ push: ParsedPush) async -> InboxCaptureResult {
         let sink = sink
         let nanoseconds = UInt64(max(timeout, 0) * 1_000_000_000)
         // Both tasks yield into one stream; only the first answer is read, later ones are dropped.
@@ -112,7 +131,7 @@ package struct InboxCapture {
                 continuation.yield(.timedOut)
             }
             Task {
-                await continuation.yield(sink.capture(record))
+                await continuation.yield(sink.capture(push))
                 timer.cancel()
             }
         }

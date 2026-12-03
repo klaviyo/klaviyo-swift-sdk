@@ -47,8 +47,8 @@ public struct InboxCursor: Hashable, Sendable {
         let payload = CursorPayload(
             version: Self.version,
             kind: Self.localKind,
-            sentAt: position.sentAt.timeIntervalSinceReferenceDate,
-            transmissionID: position.transmissionID,
+            createdAt: position.createdAt.timeIntervalSinceReferenceDate,
+            id: position.id,
             companyID: companyID,
             readFilter: readFilter.payloadValue,
             archiveFilter: archiveFilter.payloadValue
@@ -73,12 +73,12 @@ public struct InboxCursor: Hashable, Sendable {
               payload.companyID == companyID,
               payload.readFilter == readFilter.payloadValue,
               payload.archiveFilter == archiveFilter.payloadValue,
-              !payload.transmissionID.isEmpty else {
+              !payload.id.isEmpty else {
             throw InboxError.invalidCursor
         }
         return InboxStoreCursor(
-            sentAt: Date(timeIntervalSinceReferenceDate: payload.sentAt),
-            transmissionID: payload.transmissionID
+            createdAt: Date(timeIntervalSinceReferenceDate: payload.createdAt),
+            id: payload.id
         )
     }
 }
@@ -89,8 +89,8 @@ private struct CursorPayload: Codable {
     var version: Int
     var kind: String
     /// Seconds since the reference date, so sub-second sort times survive the round trip.
-    var sentAt: Double
-    var transmissionID: String
+    var createdAt: Double
+    var id: String
     var companyID: String
     var readFilter: String
     var archiveFilter: String
@@ -98,8 +98,8 @@ private struct CursorPayload: Codable {
     private enum CodingKeys: String, CodingKey {
         case version = "v"
         case kind = "k"
-        case sentAt = "t"
-        case transmissionID = "i"
+        case createdAt = "t"
+        case id = "i"
         case companyID = "c"
         case readFilter = "r"
         case archiveFilter = "a"

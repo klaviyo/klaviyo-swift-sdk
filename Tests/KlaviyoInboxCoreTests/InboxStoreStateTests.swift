@@ -40,24 +40,26 @@ struct InboxStoreStateTests {
         return { remaining.withValue { $0.count > 1 ? $0.removeFirst() : $0[0] } }
     }
 
+    /// Seeds the message on one store, then returns a second store on the same file whose clock is `now`,
+    /// so a test's clock is spent only on the changes it makes, not on the capture's `receivedAt`.
     private func makeStoreWithMessage(
         _ id: String = "tm-1",
         now: @escaping @Sendable () -> Date = { Date() }
     ) async -> InboxStore {
-        let store = InboxStoreFixtures.store(appGroup: appGroup, now: now)
-        await InboxStoreFixtures.capture(store, id, sentAfterBase: 1)
-        return store
+        await InboxStoreFixtures.capture(InboxStoreFixtures.store(appGroup: appGroup), id, sentAfterBase: 1)
+        return InboxStoreFixtures.store(appGroup: appGroup, now: now)
     }
 
     @Test
     func receivedAtNeverChangesWhenAMessageIsReadArchivedOrReplayed() async throws {
         let store = await makeStoreWithMessage(now: clock(firstChange, secondChange))
+        let receivedAt = try await store.message(id: "tm-1")?.receivedAt
         _ = try await store.setRead(true, id: "tm-1", companyID: company)
         _ = try await store.setArchived(true, id: "tm-1", companyID: company)
-        _ = await store.capture(InboxStoreFixtures.record(tm: "tm-1"), companyID: company)
+        _ = await store.capture(InboxStoreFixtures.push(tm: "tm-1"))
         let message = try await store.message(id: "tm-1")
-        #expect(message?.receivedAt == InboxStoreFixtures.record(tm: "tm-1").receivedAt)
-        #expect(message?.sentAt == InboxStoreFixtures.baseDate.addingTimeInterval(1))
+        #expect(message?.receivedAt == receivedAt)
+        #expect(message?.envelope.createdAt == InboxStoreFixtures.baseDate.addingTimeInterval(1))
         #expect(message?.updatedAt != nil)
     }
 
@@ -103,6 +105,24 @@ struct InboxStoreStateTests {
         #expect(message?.isArchived == true)
     }
 
+    @Test
+    func readAndArchivedTimestampsTrackTheStateColumns() async throws {
+        let store = await makeStoreWithMessage(now: clock(firstChange, secondChange))
+        try await store.setRead(true, id: "tm-1", companyID: company)
+        let read = try await store.message(id: "tm-1")
+        try await store.setArchived(true, id: "tm-1", companyID: company)
+        try await store.setRead(false, id: "tm-1", companyID: company)
+        let unreadButArchived = try await store.message(id: "tm-1")
+        try await store.setArchived(false, id: "tm-1", companyID: company)
+        let neither = try await store.message(id: "tm-1")
+        #expect(read?.state.readAt == firstChange)
+        #expect(read?.state.dismissedAt == nil)
+        #expect(unreadButArchived?.state.readAt == nil)
+        #expect(unreadButArchived?.state.dismissedAt == secondChange)
+        #expect(neither?.state.dismissedAt == nil, "clearing the last state clears updatedAt with it")
+        #expect(neither?.updatedAt == nil)
+    }
+
     // MARK: - Updated-at timestamp
 
     @Test
@@ -110,7 +130,7 @@ struct InboxStoreStateTests {
         let store = await makeStoreWithMessage()
         let message = try await store.message(id: "tm-1")
         #expect(message?.updatedAt == nil)
-        #expect(message?.expiresAt == nil)
+        #expect(message?.envelope.expiresAt == nil)
     }
 
     @Test
@@ -140,13 +160,16 @@ struct InboxStoreStateTests {
         #expect(afterArchive?.updatedAt == secondChange)
     }
 
+    /// Clearing a read that leaves no other state behind clears `updatedAt` with it, so "never changed"
+    /// and "changed and changed back" look the same.
     @Test
-    func changingReadBackStampsAgain() async throws {
+    func changingReadBackClearsUpdatedAtWhenNothingElseIsSet() async throws {
         let store = await makeStoreWithMessage(now: clock(firstChange, secondChange))
         try await store.setRead(true, id: "tm-1", companyID: company)
         try await store.setRead(false, id: "tm-1", companyID: company)
         let message = try await store.message(id: "tm-1")
-        #expect(message?.updatedAt == secondChange)
+        #expect(message?.updatedAt == nil)
+        #expect(message?.state.readAt == nil)
     }
 
     @Test
@@ -173,26 +196,24 @@ struct InboxStoreStateTests {
         let store = await makeStoreWithMessage(now: clock(firstChange))
         try await store.setRead(true, id: "tm-1", companyID: company)
         let message = try await store.message(id: "tm-1")
-        #expect(message?.expiresAt == nil)
+        #expect(message?.envelope.expiresAt == nil)
     }
 
-    /// Nothing sets `expiresAt` yet; Phase 1b stores it with a server message. This writes it the way that
-    /// work will, to show the column holds a value and survives a later state change.
+    /// An expiry the server set survives a later read or archive change.
     @Test
-    func aStoredExpiresAtReadsBackAndSurvivesAStateChange() async throws {
+    func aServerExpirySurvivesAStateChange() async throws {
         let store = await makeStoreWithMessage(now: clock(firstChange))
         let expiry = InboxStoreFixtures.baseDate.addingTimeInterval(86_400)
-        try await store.perform { context in
-            let request = NSFetchRequest<NSManagedObject>(entityName: InboxStoreModel.entityName)
-            let object = try #require(context.fetch(request).first)
-            object.setValue(expiry, forKey: InboxStoreModel.Key.expiresAt)
-            try context.save()
-        }
+        var envelope = InboxStoreFixtures.envelope(id: "tm-1")
+        envelope.expiresAt = expiry
+        _ = try await store.upsert([envelope], companyID: company)
+
         let stored = try await store.message(id: "tm-1")
         try await store.setRead(true, id: "tm-1", companyID: company)
+        try await store.setArchived(true, id: "tm-1", companyID: company)
         let afterChange = try await store.message(id: "tm-1")
-        #expect(stored?.expiresAt == expiry)
-        #expect(afterChange?.expiresAt == expiry)
+        #expect(stored?.envelope.expiresAt == expiry)
+        #expect(afterChange?.envelope.expiresAt == expiry)
     }
 
     /// `setState` runs inside a caller's transaction, so it must leave its change for the caller to save or
@@ -202,7 +223,7 @@ struct InboxStoreStateTests {
         let store = await makeStoreWithMessage()
         let changed = try await store.perform { context in
             defer { context.reset() }
-            let fetched = try InboxStore.message(id: "tm-1", companyID: company, in: context)
+            let fetched = try InboxStore.object(id: "tm-1", companyID: company, in: context)
             let object = try #require(fetched)
             let changed = object.setState(true, for: .read, at: InboxStoreFixtures.baseDate)
             context.rollback()
@@ -219,13 +240,13 @@ struct InboxStoreStateTests {
         let date = InboxStoreFixtures.baseDate
         let results = try await store.perform { context in
             defer { context.reset() }
-            let fetched = try InboxStore.message(id: "tm-1", companyID: company, in: context)
+            let fetched = try InboxStore.object(id: "tm-1", companyID: company, in: context)
             let object = try #require(fetched)
             let noOp = object.setState(false, for: .archived, at: date)
-            let afterNoOp = object.value(forKey: InboxStoreModel.Key.updatedAt) as? Date
+            let afterNoOp = object.value(forKey: InboxStoreModel.Columns.updatedAt) as? Date
             let first = object.setState(true, for: .archived, at: date)
             let repeated = object.setState(true, for: .archived, at: date.addingTimeInterval(60))
-            let stamp = object.value(forKey: InboxStoreModel.Key.updatedAt) as? Date
+            let stamp = object.value(forKey: InboxStoreModel.Columns.updatedAt) as? Date
             return (noOp, afterNoOp, first, repeated, stamp)
         }
         #expect(!results.0)

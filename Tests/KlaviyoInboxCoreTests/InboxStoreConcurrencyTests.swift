@@ -33,12 +33,12 @@ struct InboxStoreConcurrencyTests {
             for (name, store) in [("app", app), ("nse", extensionStore)] {
                 for index in 0..<ownPerWriter {
                     group.addTask {
-                        await store.capture(InboxStoreFixtures.record(tm: "\(name)-\(index)"), companyID: company)
+                        await store.capture(InboxStoreFixtures.push(tm: "\(name)-\(index)"))
                     }
                 }
                 for index in 0..<shared {
                     group.addTask {
-                        await store.capture(InboxStoreFixtures.record(tm: "shared-\(index)"), companyID: company)
+                        await store.capture(InboxStoreFixtures.push(tm: "shared-\(index)"))
                     }
                 }
             }
@@ -75,8 +75,8 @@ struct InboxStoreConcurrencyTests {
             let extensionStore = InboxStoreFixtures.store(appGroup: appGroup)
             let company = company
 
-            async let first = app.capture(InboxStoreFixtures.record(tm: "app-\(run)"), companyID: company)
-            async let second = extensionStore.capture(InboxStoreFixtures.record(tm: "nse-\(run)"), companyID: company)
+            async let first = app.capture(InboxStoreFixtures.push(tm: "app-\(run)"))
+            async let second = extensionStore.capture(InboxStoreFixtures.push(tm: "nse-\(run)"))
             let results = await [first, second]
 
             #expect(results == [.captured, .captured], "run \(run)")

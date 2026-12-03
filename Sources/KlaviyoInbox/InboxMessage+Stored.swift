@@ -8,58 +8,103 @@
 import Foundation
 import KlaviyoInboxCore
 
-/// Maps a stored message to the public model, so no stored type leaves the module. Core's own names
-/// (`InboxAction`, `InboxDestination`, `InboxBadge`) are qualified because the public types share them.
+/// Maps a stored message to the public model, so no stored type leaves the module.
 extension InboxMessage {
     init(_ stored: StoredInboxMessage) {
-        let record = stored.record
+        let envelope = stored.envelope
         self.init(
             id: stored.id,
-            title: record.title,
-            body: record.body,
-            defaultDestination: InboxDestination(record.defaultDestination),
-            mediaURL: record.mediaURL,
-            mediaType: record.mediaType,
-            customData: record.customData,
-            actions: record.actions.map { action in
-                InboxAction(
-                    id: action.id,
-                    label: action.label,
-                    destination: InboxDestination(action.destination)
-                )
-            },
-            sentAt: stored.sentAt,
-            receivedAt: record.receivedAt,
-            collapseID: nil,
-            badge: record.badge.map { InboxBadge($0) },
-            isRead: stored.isRead,
-            isArchived: stored.isArchived,
-            source: .captured,
-            attributionJSON: record.attribution.rawProperties
+            createdAt: envelope.createdAt,
+            expiresAt: envelope.expiresAt,
+            source: InboxSource(envelope.source),
+            classification: InboxClassification(envelope.classification),
+            content: InboxContent(envelope.content),
+            presentation: InboxPresentation(template: envelope.presentation.template.map(InboxTemplate.init)),
+            state: InboxState(
+                seenAt: stored.state.seenAt,
+                readAt: stored.state.readAt,
+                dismissedAt: stored.state.dismissedAt,
+                deletedAt: stored.state.deletedAt,
+                pinned: stored.state.pinned
+            ),
+            consent: InboxConsent(
+                subscriptionType: envelope.consent.subscriptionType,
+                basis: InboxConsentBasis(rawValue: envelope.consent.basis)
+            ),
+            receivedAt: stored.receivedAt,
+            attributionJSON: stored.payload.attribution
         )
     }
 }
 
-extension InboxDestination {
-    init(_ destination: KlaviyoInboxCore.InboxDestination) {
-        switch destination {
-        case .openApp:
-            self.init(type: .openApp, url: nil)
-        case let .deepLink(url):
-            self.init(type: .deepLink, url: url)
-        case let .openUrl(url):
-            self.init(type: .openUrl, url: url)
+extension InboxMessage {
+    /// Whether the message has been read. A convenience over ``InboxState/readAt``.
+    public var isRead: Bool { state.readAt != nil }
+    /// Whether the message has been archived. A convenience over ``InboxState/dismissedAt``.
+    public var isArchived: Bool { state.dismissedAt != nil }
+}
+
+extension InboxSource {
+    init(_ source: KlaviyoInboxCore.InboxEnvelope.Source) {
+        self.init(
+            channel: InboxChannel(rawValue: source.channel),
+            mode: InboxSourceMode(rawValue: source.mode),
+            flowID: source.flowID,
+            campaignID: source.campaignID,
+            flowMessageID: source.flowMessageID,
+            sourceSendID: source.sourceSendID,
+            dedupeKey: source.dedupeKey
+        )
+    }
+}
+
+extension InboxClassification {
+    init(_ classification: KlaviyoInboxCore.InboxEnvelope.Classification) {
+        self.init(
+            type: InboxClassificationType(rawValue: classification.type),
+            topic: classification.topic,
+            priority: classification.priority,
+            extras: classification.extras
+        )
+    }
+}
+
+extension InboxContent {
+    init(_ content: KlaviyoInboxCore.InboxEnvelope.Content) {
+        self.init(
+            locale: content.locale,
+            title: content.title,
+            preview: content.preview,
+            imageURL: content.imageURL,
+            format: InboxContentFormat(rawValue: content.format),
+            blocks: content.blocks.map(InboxBlock.init),
+            detailURL: content.detailURL,
+            actions: content.actions.map(InboxAction.init)
+        )
+    }
+}
+
+extension InboxBlock {
+    init(_ block: KlaviyoInboxCore.InboxEnvelope.Block) {
+        switch block {
+        case let .text(text):
+            self = .text(text)
+        case let .image(url, alt):
+            self = .image(url: url, alt: alt)
+        case let .button(id, label, action):
+            self = .button(id: id, label: label, action: InboxAction(action))
+        case let .unknown(type, json):
+            self = .unknown(type: type, json: json)
         }
     }
 }
 
-extension InboxBadge {
-    init(_ badge: KlaviyoInboxCore.InboxBadge) {
+extension InboxAction {
+    init(_ action: KlaviyoInboxCore.InboxEnvelope.Action) {
         self.init(
-            apsBadge: badge.apsBadge,
-            config: badge.config,
-            value: badge.value,
-            notificationCount: badge.notificationCount
+            id: action.id,
+            type: InboxDestinationType(rawValue: action.type),
+            url: action.url.flatMap(URL.init(string:))
         )
     }
 }

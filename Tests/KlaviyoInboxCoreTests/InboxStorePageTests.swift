@@ -22,12 +22,12 @@ struct InboxStorePageTests {
 
     private func capture(
         _ store: InboxStore,
-        _ tm: String,
+        _ transmissionID: String,
         secondsAfterBase seconds: TimeInterval,
         company: String? = nil
     ) async {
         _ = await InboxStoreFixtures.capture(
-            store, tm, sentAfterBase: seconds, companyID: company ?? self.company
+            store, transmissionID, sentAfterBase: seconds, companyID: company ?? self.company
         )
     }
 
@@ -69,7 +69,7 @@ struct InboxStorePageTests {
         #expect(third.next == nil)
     }
 
-    /// A row whose payload no longer decodes, such as one written before an `InboxRecord` change.
+    /// A row whose payload no longer decodes, such as one written before an envelope change.
     @Test
     func aMessageThatCannotBeReadIsSkippedAndTheRestStillPage() async throws {
         let store = makeStore()
@@ -77,7 +77,7 @@ struct InboxStorePageTests {
             await capture(store, "tm-\(index)", secondsAfterBase: TimeInterval(index))
         }
         try InboxStoreFixtures.execute(
-            "UPDATE ZINBOXMESSAGE SET ZPAYLOAD = X'00' WHERE ZTRANSMISSIONID = 'tm-4';",
+            "UPDATE ZINBOXMESSAGE SET ZPAYLOAD = X'00' WHERE ZID = 'tm-4';",
             in: appGroup
         )
 

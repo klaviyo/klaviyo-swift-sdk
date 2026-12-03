@@ -22,12 +22,12 @@ struct InboxStoreRetentionTests {
 
     private func capture(
         _ store: InboxStore,
-        _ tm: String,
+        _ transmissionID: String,
         secondsAfterBase seconds: TimeInterval,
         company: String? = nil
     ) async {
         _ = await InboxStoreFixtures.capture(
-            store, tm, sentAfterBase: seconds, companyID: company ?? self.company
+            store, transmissionID, sentAfterBase: seconds, companyID: company ?? self.company
         )
     }
 
@@ -44,7 +44,10 @@ struct InboxStoreRetentionTests {
         let store = InboxStoreFixtures.store(appGroup: appGroup, maxMessages: 1)
         await capture(store, "tm-1", secondsAfterBase: 1)
         // Deleting a message now fails, so the trim after the next insert throws.
-        try InboxStoreFixtures.execute("CREATE TRIGGER failDeletes BEFORE DELETE ON ZINBOXMESSAGE BEGIN SELECT RAISE(ABORT, 'no'); END;", in: appGroup)
+        try InboxStoreFixtures.execute(
+            "CREATE TRIGGER failDeletes BEFORE DELETE ON ZINBOXMESSAGE BEGIN SELECT RAISE(ABORT, 'no'); END;",
+            in: appGroup
+        )
 
         let result = await InboxStoreFixtures.capture(store, "tm-2", sentAfterBase: 2, companyID: company)
         #expect(result == .captured)
@@ -111,8 +114,7 @@ struct InboxStoreRetentionTests {
         await capture(store, "tm-3", secondsAfterBase: 3)
         // Replaying the newest at the limit must not evict the oldest.
         let replay = await store.capture(
-            InboxStoreFixtures.record(tm: "tm-3", sentAt: InboxStoreFixtures.baseDate.addingTimeInterval(3)),
-            companyID: company
+            InboxStoreFixtures.push(tm: "tm-3", createdAt: InboxStoreFixtures.baseDate.addingTimeInterval(3))
         )
         #expect(replay == .duplicate)
         let kept = try await present(store, ["tm-1", "tm-2", "tm-3"])

@@ -16,8 +16,8 @@ import Testing
 struct InboxCursorTests {
     private let company = InboxStoreFixtures.company
     private let position = InboxStoreCursor(
-        sentAt: InboxStoreFixtures.baseDate.addingTimeInterval(7),
-        transmissionID: "tm-7"
+        createdAt: InboxStoreFixtures.baseDate.addingTimeInterval(7),
+        id: "tm-7"
     )
 
     /// A cursor made by a default query, which reads every message that is not archived.
@@ -51,8 +51,8 @@ struct InboxCursorTests {
     @Test
     func aCursorKeepsSubSecondSortTimes() throws {
         let precise = InboxStoreCursor(
-            sentAt: InboxStoreFixtures.baseDate.addingTimeInterval(7.123),
-            transmissionID: "tm-7"
+            createdAt: InboxStoreFixtures.baseDate.addingTimeInterval(7.123),
+            id: "tm-7"
         )
         let decodedPosition = try decoded(cursor(position: precise))
         #expect(decodedPosition == precise)

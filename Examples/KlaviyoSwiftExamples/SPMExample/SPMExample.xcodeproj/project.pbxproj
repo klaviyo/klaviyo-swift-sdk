@@ -19,6 +19,8 @@
 		3425CA112A3A635D0019E33A /* NotificationServiceExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 3425CA0A2A3A635D0019E33A /* NotificationServiceExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		4AE7656990FBBCA09E44199D /* InboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B854F4826058B4252310AC6A /* InboxView.swift */; };
 		7CC1C83828D74DB60073197F /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7CC1C82C28D74DB60073197F /* Images.xcassets */; };
+		B1A2C3D4E5F60718293A4B5D /* inbox-server-page.json in Resources */ = {isa = PBXBuildFile; fileRef = B1A2C3D4E5F60718293A4B5C /* inbox-server-page.json */; };
+		B1A2C3D4E5F60718293A4B5E /* inbox-server-page.json in Resources */ = {isa = PBXBuildFile; fileRef = B1A2C3D4E5F60718293A4B5C /* inbox-server-page.json */; };
 		7CC1C83A28D74DB60073197F /* MenuItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CC1C82E28D74DB60073197F /* MenuItem.swift */; };
 		7CC1C83C28D74DB60073197F /* User.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CC1C83028D74DB60073197F /* User.swift */; };
 		7CC1C84128D74DB60073197F /* Cart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CC1C83528D74DB60073197F /* Cart.swift */; };
@@ -137,6 +139,7 @@
 		ABCD0014ABCD0014ABCD0014 /* SPMExampleAutomatic.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SPMExampleAutomatic.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		ABCD0015ABCD0015ABCD0015 /* SPMExampleAutomatic.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SPMExampleAutomatic.entitlements; sourceTree = "<group>"; };
 		B854F4826058B4252310AC6A /* InboxView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InboxView.swift; sourceTree = "<group>"; };
+		B1A2C3D4E5F60718293A4B5C /* inbox-server-page.json */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.json; path = "inbox-server-page.json"; sourceTree = "<group>"; };
 		EFEF0001EFEF0001EFEF0001 /* NotificationServiceExtensionAutomatic.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NotificationServiceExtensionAutomatic.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		EFEF0002EFEF0002EFEF0002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -278,6 +281,7 @@
 				7CC1C82E28D74DB60073197F /* MenuItem.swift */,
 				7CC1C83028D74DB60073197F /* User.swift */,
 				B854F4826058B4252310AC6A /* InboxView.swift */,
+				B1A2C3D4E5F60718293A4B5C /* inbox-server-page.json */,
 			);
 			name = Shared;
 			path = ../Shared;
@@ -494,6 +498,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7CC1C83828D74DB60073197F /* Images.xcassets in Resources */,
+				B1A2C3D4E5F60718293A4B5D /* inbox-server-page.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -516,6 +521,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				ABCD000DABCD000DABCD000D /* Images.xcassets in Resources */,
+				B1A2C3D4E5F60718293A4B5E /* inbox-server-page.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
