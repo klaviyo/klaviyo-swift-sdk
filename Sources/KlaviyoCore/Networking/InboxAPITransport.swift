@@ -8,7 +8,8 @@
 import Foundation
 import OSLog
 
-/// Raw result of an inbox API call. Header names are lowercased.
+/// Raw result of an inbox API call. Header names are lowercased. Non-string header values are dropped,
+/// and keys that differ only by case collapse to one entry.
 ///
 /// `description` prints the status code only, so the body (message content, profile id) never
 /// reaches a log through string interpolation.
@@ -60,10 +61,39 @@ package enum InboxAPITransport {
     package static let mediaType = "application/vnd.api+json"
     package static let timeout: TimeInterval = 30
 
+    // Note: a 3xx is returned as a normal response (redirects are declined, see
+    // `AuthenticatedRedirectGuard`). Mapping it to an edge-block result is the caller's job.
+    // `path` is logged publicly, so callers must pass a static route, never an id.
+
     /// Characters left unescaped in a query value (RFC 3986 unreserved).
     private static let unreserved = CharacterSet(
         charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
     )
+
+    /// Characters allowed unescaped in a percent-encoded query (RFC 3986 pchar, `/` and `?`).
+    private static let queryAllowed = CharacterSet(
+        charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~!$&'()*+,;=:@/?"
+    )
+
+    /// `true` when `query` is safe to assign to `URLComponents.percentEncodedQuery`, which traps
+    /// (rather than throws) on a space, a bare `%`, or any non-ASCII or control character.
+    static func isValidPercentEncodedQuery(_ query: String) -> Bool {
+        let scalars = Array(query.unicodeScalars)
+        var index = 0
+        while index < scalars.count {
+            let scalar = scalars[index]
+            if scalar == "%" {
+                guard index + 2 < scalars.count,
+                      scalars[index + 1].properties.isASCIIHexDigit,
+                      scalars[index + 2].properties.isASCIIHexDigit else { return false }
+                index += 3
+            } else {
+                guard queryAllowed.contains(scalar) else { return false }
+                index += 1
+            }
+        }
+        return true
+    }
 
     /// Percent-encodes a query value. Callers pass a cursor through untouched instead, because
     /// it arrives already encoded and encoding it again would corrupt it.
@@ -84,6 +114,21 @@ package enum InboxAPITransport {
         try await send(method: .post, path: path, percentEncodedQuery: nil, body: body, token: token)
     }
 
+    private static func makeURL(path: String, percentEncodedQuery: String?) throws -> URL {
+        var components = environment.apiURL()
+        guard components.scheme == "https" else { throw InboxAPITransportError.insecureBaseURL }
+        // Both setters below trap on bad input, and the query can carry server-supplied cursor bytes.
+        guard path.hasPrefix("/") else { throw InboxAPITransportError.invalidURL }
+        let query = percentEncodedQuery.flatMap { $0.isEmpty ? nil : $0 }
+        if let query, !isValidPercentEncodedQuery(query) {
+            throw InboxAPITransportError.invalidURL
+        }
+        components.path = path
+        components.percentEncodedQuery = query
+        guard components.host != nil, let url = components.url else { throw InboxAPITransportError.invalidURL }
+        return url
+    }
+
     private static func send(
         method: HTTPMethod,
         path: String,
@@ -91,11 +136,7 @@ package enum InboxAPITransport {
         body: Data?,
         token: String
     ) async throws -> InboxAPIResponse {
-        var components = environment.apiURL()
-        guard components.scheme == "https" else { throw InboxAPITransportError.insecureBaseURL }
-        components.path = path
-        components.percentEncodedQuery = percentEncodedQuery
-        guard components.host != nil, let url = components.url else { throw InboxAPITransportError.invalidURL }
+        let url = try makeURL(path: path, percentEncodedQuery: percentEncodedQuery)
 
         var request = URLRequest(url: url)
         request.httpMethod = method.rawValue
@@ -155,6 +196,7 @@ final class AuthenticatedRedirectGuard: NSObject, URLSessionTaskDelegate {
         newRequest request: URLRequest,
         completionHandler: @escaping (URLRequest?) -> Void
     ) {
+        // `value(forHTTPHeaderField:)` is case-insensitive.
         let authenticated = task.originalRequest?.value(forHTTPHeaderField: "Authorization") != nil
         completionHandler(authenticated ? nil : request)
     }

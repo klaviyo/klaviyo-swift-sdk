@@ -78,6 +78,41 @@ final class InboxAPITransportTests: XCTestCase {
         XCTAssertTrue(url.hasSuffix("page%5Bcursor%5D=ab%2Bc%3D%3D"), url)
     }
 
+    func testInvalidQueryThrowsInsteadOfTrapping() async {
+        stub()
+        for query in ["page%5Bcursor%5D=a b", "a=%zz", "a=100%", "a=%2", "a=\u{FC}", "a=\n", "a=#frag"] {
+            do {
+                _ = try await InboxAPITransport.get(path: "/p", percentEncodedQuery: query, token: token)
+                XCTFail("expected throw for \(query.debugDescription)")
+            } catch {
+                XCTAssertEqual(error as? InboxAPITransportError, .invalidURL, query.debugDescription)
+            }
+        }
+        XCTAssertNil(captured)
+    }
+
+    func testValidEncodedQueriesAreAccepted() {
+        for query in ["a=b", "page%5Bcursor%5D=ab%2Bc%3D%3D", "a=%2f%2F", "x=1&y=2", "a=b+c"] {
+            XCTAssertTrue(InboxAPITransport.isValidPercentEncodedQuery(query), query)
+        }
+    }
+
+    func testPathWithoutLeadingSlashThrows() async {
+        stub()
+        do {
+            _ = try await InboxAPITransport.get(path: "api/inbox-messages", percentEncodedQuery: nil, token: token)
+            XCTFail("expected throw")
+        } catch {
+            XCTAssertEqual(error as? InboxAPITransportError, .invalidURL)
+        }
+    }
+
+    func testEmptyQueryAddsNoQuestionMark() async throws {
+        stub()
+        _ = try await InboxAPITransport.get(path: "/p", percentEncodedQuery: "", token: token)
+        XCTAssertFalse(try XCTUnwrap(captured?.url?.absoluteString).contains("?"))
+    }
+
     func testEncodeQueryValueEscapesReservedCharacters() {
         XCTAssertEqual(InboxAPITransport.encodeQueryValue("a+b c&d=e/f"), "a%2Bb%20c%26d%3De%2Ff")
         XCTAssertEqual(InboxAPITransport.encodeQueryValue("Az09-._~"), "Az09-._~")
