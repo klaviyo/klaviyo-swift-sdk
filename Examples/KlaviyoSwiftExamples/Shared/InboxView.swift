@@ -3,7 +3,7 @@
 //  KlaviyoSwiftExamples
 //
 
-import KlaviyoInbox
+@_spi(KlaviyoPrivate) import KlaviyoInbox
 import KlaviyoSwift
 import SwiftUI
 
@@ -169,9 +169,21 @@ final class InboxModel: ObservableObject {
     }
 
     /// The user tapped one of the message's buttons.
-    func tap(_ action: InboxAction, on message: InboxMessage) {
+    func tap(_ action: InboxAction, label: String, on message: InboxMessage) {
         inbox.trackMessageClick(message, action: action)
-        show("Click tracked for \"\(action.label)\"")
+        show("Click tracked for \"\(label)\"")
+    }
+
+    /// Loads the bundled mock server page into the store, so the inbox can be seen without a real server.
+    func loadMockServer() {
+        perform {
+            guard let url = Bundle.main.url(forResource: "inbox-server-page", withExtension: "json"),
+                  let json = try? Data(contentsOf: url) else {
+                return "Mock server page is not bundled"
+            }
+            let result = try await self.inbox.refreshFromServer(MockInboxServerClient(pages: [json]))
+            return "Loaded \(result.inserted) new, \(result.updated) updated, \(result.skipped) skipped"
+        }
     }
 
     private func perform(_ work: @escaping () async throws -> String?) {
@@ -286,6 +298,9 @@ struct InboxView: View {
             Button("Clear all", systemImage: "trash", role: .destructive) { model.clearAll() }
                 .accessibilityIdentifier("inbox_clear_all_button")
             Divider()
+            Button("Load mock server", systemImage: "server.rack") { model.loadMockServer() }
+                .accessibilityIdentifier("inbox_load_mock_server_button")
+            Divider()
             Button("Developer info", systemImage: "wrench.and.screwdriver") { showingDeveloper = true }
                 .accessibilityIdentifier("inbox_developer_button")
         } label: {
@@ -352,21 +367,24 @@ private struct InboxMessageRow: View {
 
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(message.title ?? "(no title)")
+                        Text(message.content.title)
                             .font(.headline)
                             .fontWeight(message.isRead ? .regular : .bold)
                             .lineLimit(1)
                         Spacer(minLength: 8)
-                        Text(Self.relative.localizedString(for: message.sentAt, relativeTo: Date()))
+                        Text(Self.relative.localizedString(for: message.createdAt ?? message.receivedAt, relativeTo: Date()))
                             .font(.caption)
                             .foregroundColor(message.isRead ? .secondary : .accentColor)
                     }
-                    if let body = message.body {
-                        Text(body)
+                    if let preview = message.content.preview {
+                        Text(preview)
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                             .lineLimit(2)
                     }
+                    Text(message.source.channel.rawValue)
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
                     if message.isArchived {
                         Label("Archived", systemImage: "archivebox")
                             .font(.caption2)
@@ -374,7 +392,7 @@ private struct InboxMessageRow: View {
                     }
                 }
 
-                if let url = message.mediaURL {
+                if let url = message.content.imageURL {
                     AsyncImage(url: url) { image in
                         image.resizable().scaledToFill()
                     } placeholder: {
@@ -444,7 +462,7 @@ private struct InboxDetailView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    if let url = message.mediaURL {
+                    if let url = message.content.imageURL {
                         AsyncImage(url: url) { image in
                             image.resizable().scaledToFit()
                         } placeholder: {
@@ -452,19 +470,19 @@ private struct InboxDetailView: View {
                         }
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
-                    Text(message.title ?? "(no title)")
+                    Text(message.content.title)
                         .font(.title2.bold())
-                    Text(message.sentAt.formatted(date: .long, time: .shortened))
+                    Text((message.createdAt ?? message.receivedAt).formatted(date: .long, time: .shortened))
                         .font(.footnote)
                         .foregroundColor(.secondary)
-                    if let body = message.body {
-                        Text(body)
+                    if let preview = message.content.preview {
+                        Text(preview)
                     }
 
-                    ForEach(message.actions, id: \.id) { action in
-                        Button(action.label) { model.tap(action, on: message) }
+                    ForEach(Array(buttons.enumerated()), id: \.offset) { _, button in
+                        Button(button.label) { model.tap(button.action, label: button.label, on: message) }
                             .buttonStyle(.borderedProminent)
-                            .accessibilityIdentifier("inbox_action_\(action.id)")
+                            .accessibilityIdentifier("inbox_action_\(button.id)")
                     }
 
                     Text(destinationNote)
@@ -494,10 +512,19 @@ private struct InboxDetailView: View {
         .accessibilityIdentifier("inbox_detail_screen")
     }
 
+    /// The message's button blocks, in content order.
+    private var buttons: [(id: String, label: String, action: InboxAction)] {
+        message.content.blocks.compactMap { block in
+            guard case let .button(id, label, action) = block else { return nil }
+            return (id: id, label: label, action: action)
+        }
+    }
+
     private var destinationNote: String {
-        let destination = message.defaultDestination
-        let target = destination.url?.absoluteString ?? "the app"
-        return "Tapping this message leads to \(destination.type.rawValue) → \(target). The SDK does not navigate; your app does."
+        let action = message.content.actions.first
+        let type = action?.type.rawValue ?? "open_app"
+        let target = action?.url?.absoluteString ?? "the app"
+        return "Tapping this message leads to \(type) → \(target). The SDK does not navigate; your app does."
     }
 }
 

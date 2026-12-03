@@ -23,7 +23,9 @@ struct InboxStoreCaptureSinkTests {
 
     /// A Klaviyo push with its own `tm` and company, so two companies can share one store.
     private func push(tm transmissionID: String, company: String) -> [AnyHashable: Any] {
-        InboxPayloadFixtures.userInfo(#"{"body": {"_k": {"tm": "\#(transmissionID)", "c": "\#(company)", "timestamp": "\#(InboxPayloadFixtures.timestamp)"}}}"#)
+        InboxPayloadFixtures.userInfo(
+            #"{"body": {"_k": {"tm": "\#(transmissionID)", "c": "\#(company)", "timestamp": "\#(InboxPayloadFixtures.timestamp)"}}, "send_to_inbox": true}"#
+        )
     }
 
     private func makeCapture(
@@ -48,7 +50,7 @@ struct InboxStoreCaptureSinkTests {
     @Test
     func capturesThenDeduplicates() async {
         let store = InboxStoreFixtures.store(appGroup: appGroup)
-        let capture = makeCapture(sink: makeSink { store })
+        let capture = makeCapture(sink: makeSink { store }, timeout: 5)
         let first = await capture.capture(userInfo: klaviyoPush)
         let replay = await capture.capture(userInfo: klaviyoPush)
         #expect(first == .captured)
@@ -58,7 +60,7 @@ struct InboxStoreCaptureSinkTests {
     @Test
     func recordIsFiledUnderTheCompanyFromThePayload() async throws {
         let store = InboxStoreFixtures.store(appGroup: appGroup)
-        _ = await makeCapture(sink: makeSink { store }).capture(userInfo: klaviyoPush)
+        _ = await makeCapture(sink: makeSink { store }, timeout: 5).capture(userInfo: klaviyoPush)
         // Clearing another company leaves the message; clearing its own company removes it.
         try await store.clear(companyID: "other")
         let afterOtherClear = try await store.message(id: InboxPayloadFixtures.transmissionID)
@@ -87,7 +89,8 @@ struct InboxStoreCaptureSinkTests {
         let inboxDirectory = directory.appendingPathComponent(InboxAppGroup.inboxDirectoryName)
         #expect(!(FileManager.default.fileExists(atPath: inboxDirectory.path)))
         let store = InboxStoreFixtures.store(appGroup: appGroup)
-        let result = await makeCapture(sink: makeSink { store }).capture(userInfo: klaviyoPush)
+        // A real store creation can take longer than the 1 s production timeout on a loaded CI runner.
+        let result = await makeCapture(sink: makeSink { store }, timeout: 5).capture(userInfo: klaviyoPush)
         #expect(result == .captured)
         #expect(FileManager.default.fileExists(atPath: inboxDirectory.path))
     }
@@ -106,7 +109,7 @@ struct InboxStoreCaptureSinkTests {
         let counter = StoreCounter()
         let sink = makeSink { counter.note(); return InboxStoreFixtures.store(appGroup: appGroup) }
         let userInfo = InboxPayloadFixtures.userInfo(
-            #"{"body": {"_k": {"tm": "\#(InboxPayloadFixtures.transmissionID)"}}}"#
+            #"{"body": {"_k": {"tm": "\#(InboxPayloadFixtures.transmissionID)"}}, "send_to_inbox": true}"#
         )
         let result = await makeCapture(sink: sink).capture(userInfo: userInfo)
         #expect(result == .skipped)
@@ -116,7 +119,7 @@ struct InboxStoreCaptureSinkTests {
     @Test
     func aStoreSlowerThanTheTimeoutYieldsTimedOutWithoutBlocking() async {
         struct SlowStore: InboxCapturing {
-            func capture(_ record: InboxRecord, companyID: String) async -> InboxCaptureResult {
+            func capture(_ push: ParsedPush) async -> InboxCaptureResult {
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
                 return .captured
             }

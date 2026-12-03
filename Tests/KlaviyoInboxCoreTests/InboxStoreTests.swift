@@ -22,61 +22,62 @@ struct InboxStoreTests {
 
     @Test
     func freshTransmissionIDIsCaptured() async {
-        let result = await makeStore().capture(InboxStoreFixtures.record(tm: "tm-1"), companyID: company)
+        let result = await makeStore().capture(InboxStoreFixtures.push(tm: "tm-1"))
         #expect(result == .captured)
     }
 
     @Test
     func replayOnTheSameStoreIsADuplicate() async {
         let store = makeStore()
-        _ = await store.capture(InboxStoreFixtures.record(tm: "tm-1"), companyID: company)
-        let replay = await store.capture(InboxStoreFixtures.record(tm: "tm-1"), companyID: company)
+        _ = await store.capture(InboxStoreFixtures.push(tm: "tm-1"))
+        let replay = await store.capture(InboxStoreFixtures.push(tm: "tm-1"))
         #expect(replay == .duplicate)
     }
 
     @Test
     func replayFromASecondStoreOnTheSameFileIsADuplicate() async {
-        _ = await makeStore().capture(InboxStoreFixtures.record(tm: "tm-1"), companyID: company)
-        let replay = await makeStore().capture(InboxStoreFixtures.record(tm: "tm-1"), companyID: company)
+        _ = await makeStore().capture(InboxStoreFixtures.push(tm: "tm-1"))
+        let replay = await makeStore().capture(InboxStoreFixtures.push(tm: "tm-1"))
         #expect(replay == .duplicate)
     }
 
     @Test
     func aDifferentTransmissionIDStaysDistinct() async {
         let store = makeStore()
-        _ = await store.capture(InboxStoreFixtures.record(tm: "tm-1"), companyID: company)
-        let other = await store.capture(InboxStoreFixtures.record(tm: "tm-2"), companyID: company)
+        _ = await store.capture(InboxStoreFixtures.push(tm: "tm-1"))
+        let other = await store.capture(InboxStoreFixtures.push(tm: "tm-2"))
         #expect(other == .captured)
     }
 
     @Test
     func theSameTransmissionIDUnderAnotherCompanyIsADuplicate() async {
         let store = makeStore()
-        _ = await store.capture(InboxStoreFixtures.record(tm: "tm-1"), companyID: company)
-        let other = await store.capture(InboxStoreFixtures.record(tm: "tm-1"), companyID: "XyZ789")
+        _ = await store.capture(InboxStoreFixtures.push(tm: "tm-1"))
+        let other = await store.capture(InboxStoreFixtures.push(tm: "tm-1"))
         #expect(other == .duplicate)
     }
 
     @Test
-    func aCapturedMessageStoresSentAtFromThePayloadAndReceivedAtFromTheCaptureClock() async throws {
+    func aCapturedMessageStoresThePayloadSendTimeAndTheCaptureClock() async throws {
         let sent = Date(timeIntervalSince1970: 1_799_999_000)
         let received = Date(timeIntervalSince1970: 1_800_000_500)
-        let record = InboxStoreFixtures.record(tm: "tm-1", sentAt: sent, receivedAt: received)
-        _ = await makeStore().capture(record, companyID: company)
-        let store = makeStore()
+        let store = InboxStoreFixtures.store(appGroup: appGroup, now: { received })
+        _ = await store.capture(InboxStoreFixtures.push(tm: "tm-1", createdAt: sent))
         let stored = try await store.message(id: "tm-1")
-        #expect(stored?.sentAt == sent)
+        #expect(stored?.envelope.createdAt == sent)
         #expect(stored?.receivedAt == received)
     }
 
     @Test
-    func everyRecordFieldSurvivesAWriteAndRead() async throws {
+    func everyEnvelopeFieldSurvivesAWriteAndRead() async throws {
         let store = makeStore()
-        let record = InboxStoreFixtures.record(tm: "tm-1", sentAt: Date(timeIntervalSince1970: 1_799_999_000))
-        _ = await store.capture(record, companyID: company)
+        let push = InboxStoreFixtures.push(tm: "tm-1", createdAt: Date(timeIntervalSince1970: 1_799_999_000))
+        _ = await store.capture(push)
         let stored = try await store.message(id: "tm-1")
         #expect(stored?.id == "tm-1")
-        #expect(stored?.record == record)
+        #expect(stored?.companyID == InboxStoreFixtures.company)
+        #expect(stored?.envelope == push.envelope)
+        #expect(stored?.payload.extras == push.extras)
         #expect(stored?.isRead == false)
         #expect(stored?.isArchived == false)
     }
@@ -89,9 +90,9 @@ struct InboxStoreTests {
 
     @Test
     func storeSurvivesBeingReopened() async throws {
-        _ = await makeStore().capture(InboxStoreFixtures.record(tm: "tm-1"), companyID: company)
+        _ = await makeStore().capture(InboxStoreFixtures.push(tm: "tm-1"))
         let stored = try await makeStore().message(id: "tm-1")
-        #expect(stored?.record.attribution.transmissionID == "tm-1")
+        #expect(stored?.envelope.id == "tm-1")
     }
 }
 

@@ -38,6 +38,7 @@ package enum InboxPayloadFixtures {
           {"id": "a3", "action": "open_url", "label": "Web", "url": "https://example.com"}
         ]
       },
+      "send_to_inbox": true,
       "url": "myapp://home",
       "web_url": "https://example.com/home",
       "rich-media": "https://example.com/i.png",
@@ -59,10 +60,10 @@ package enum InboxPayloadFixtures {
     }
 
     /// A Klaviyo payload with only `tm`, `c` and `timestamp`, plus extra top-level JSON members
-    /// (for example `"url": "x"`).
+    /// (for example `"url": "x"`). It opts in to the inbox unless `members` overrides `send_to_inbox`.
     package static func minimal(_ members: String = "") -> String {
         let extra = members.isEmpty ? "" : ", \(members)"
         let metadata = #""tm": "\#(transmissionID)", "c": "\#(companyID)", "timestamp": "\#(timestamp)""#
-        return #"{"body": {"_k": {\#(metadata)}}\#(extra)}"#
+        return #"{"body": {"_k": {\#(metadata)}}, "send_to_inbox": true\#(extra)}"#
     }
 }
