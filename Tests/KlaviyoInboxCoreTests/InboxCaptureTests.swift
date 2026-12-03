@@ -42,7 +42,9 @@ struct InboxCaptureTests {
         #expect(sink.records.count == 1)
     }
 
-    @Test(arguments: [nil, "false", "0", "1", "2", "-1", "null", #""false""#, #""1""#, #""yes""#, #""""#, "{}"] as [String?])
+    @Test(arguments: [
+        nil, "false", "0", "1", "2", "-1", "null", "{}", #""false""#, #""1""#, #""yes""#, #""""#
+    ] as [String?])
     func absentOrNonTrueSendToInboxIsSkippedWithoutCallingTheSink(value: String?) async {
         let sink = RecordingInboxCaptureSink()
         let userInfo = InboxPayloadFixtures.userInfo(InboxPayloadFixtures.minimal(sendToInbox: value))
