@@ -42,9 +42,12 @@ struct InboxCaptureTests {
         #expect(sink.records.count == 1)
     }
 
-    @Test(arguments: [
-        nil, "false", "0", "2", "-1", "1.5", "null", "{}", #""false""#, #""0""#, #""2""#, #""yes""#, #""""#
-    ] as [String?])
+    /// Raw JSON values for `send_to_inbox` that do not opt in; `nil` leaves the key out.
+    private static let nonOptInValues: [String?] = [
+        nil, "false", "0", "2", "-1", "1.5", "null", "{}", "\"false\"", "\"0\"", "\"2\"", "\"yes\"", "\"\""
+    ]
+
+    @Test(arguments: nonOptInValues)
     func absentOrNonTrueSendToInboxIsSkippedWithoutCallingTheSink(value: String?) async {
         let sink = RecordingInboxCaptureSink()
         let userInfo = InboxPayloadFixtures.userInfo(InboxPayloadFixtures.minimal(sendToInbox: value))
