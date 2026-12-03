@@ -4,18 +4,12 @@ use_frameworks!
 sdk_path = '../../..'
 
 target 'CocoapodsExample' do
-  pod 'KlaviyoFoundation', :path => sdk_path
   pod 'KlaviyoCore', :path => sdk_path
   pod 'KlaviyoSwift', :path => sdk_path
   pod 'KlaviyoForms', :path => sdk_path
   pod 'KlaviyoLocation', :path => sdk_path
-  pod 'KlaviyoInboxCore', :path => sdk_path
-  pod 'KlaviyoInbox', :path => sdk_path
 end
 
 target 'NotificationServiceExtension' do
-  pod 'KlaviyoFoundation', :path => sdk_path
   pod 'KlaviyoSwiftExtension', :path => sdk_path
-  pod 'KlaviyoInboxCore', :path => sdk_path
-  pod 'KlaviyoInboxExtension', :path => sdk_path
 end
