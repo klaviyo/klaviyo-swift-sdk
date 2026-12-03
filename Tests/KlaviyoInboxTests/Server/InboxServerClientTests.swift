@@ -70,9 +70,11 @@ struct InboxServerClientTests {
         let changes = InboxStateChange.allCases.map {
             InboxServerChange(transmissionID: "tm", change: $0, changedAt: Fixture.changedAt)
         }
-        #expecttry await (submit(transport, changes: changes) == .success(4))
+        let actual1 = try await submit(transport, changes: changes)
+        #expect(actual1 == .success(4))
         let body = try #require(transport.calls.first?.body)
-        let root = try #requiretry(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        let object = try JSONSerialization.jsonObject(with: body)
+        let root = try #require(object as? [String: Any])
         let data = try #require(root["data"] as? [String: Any])
         #expect(data["id"] == nil)
         #expect(data["type"] as? String == "inbox-message-state-change")
@@ -86,30 +88,36 @@ struct InboxServerClientTests {
     // MARK: - Local validation and not ready
 
     @Test
-    func missingProfileIsNotReadyAndSendsNothing() async {
+    func missingProfileIsNotReadyAndSendsNothing() async throws {
         let transport = FakeTransport(status: 200)
         for profile in [nil, "", "  "] {
-            #expecttry await (fetch(transport, profile: profile) == .notReady)
+            let actual2 = try await fetch(transport, profile: profile)
+            #expect(actual2 == .notReady)
         }
         #expect(transport.calls.isEmpty)
     }
 
     @Test
-    func localValidationFailuresAreRejectedWithoutACode() async {
+    func localValidationFailuresAreRejectedWithoutACode() async throws {
         let transport = FakeTransport(status: 200)
         let client = makeClient(transport: transport)
-        #expecttry await (client.fetchPage(profileId: pid, pageSize: 0) == .rejected(code: nil, detail: nil))
-        #expecttry await (client.fetchPage(profileId: pid, pageSize: 101) == .rejected(code: nil, detail: nil))
-        #expecttry await (submit(transport, changes: []) == .rejected(code: nil, detail: nil))
+        let actual3 = try await client.fetchPage(profileId: pid, pageSize: 0)
+        #expect(actual3 == .rejected(code: nil, detail: nil))
+        let actual4 = try await client.fetchPage(profileId: pid, pageSize: 101)
+        #expect(actual4 == .rejected(code: nil, detail: nil))
+        let actual5 = try await submit(transport, changes: [])
+        #expect(actual5 == .rejected(code: nil, detail: nil))
         let tooMany = Array(repeating: Fixture.change, count: 101)
-        #expecttry await (submit(transport, changes: tooMany) == .rejected(code: nil, detail: nil))
+        let actual6 = try await submit(transport, changes: tooMany)
+        #expect(actual6 == .rejected(code: nil, detail: nil))
         let blank = InboxServerChange(transmissionID: " ", change: .archive, changedAt: Date())
-        #expecttry await (submit(transport, changes: [blank]) == .rejected(code: nil, detail: nil))
+        let actual7 = try await submit(transport, changes: [blank])
+        #expect(actual7 == .rejected(code: nil, detail: nil))
         #expect(transport.calls.isEmpty)
     }
 
     @Test
-    func aCursorWithInvalidCharactersNeverReachesTheTransportAsAnError() async {
+    func aCursorWithInvalidCharactersNeverReachesTheTransportAsAnError() async throws {
         let transport = FakeTransport(status: 200)
         // The real transport turns this into invalidURL, which maps to a local rejection.
         let client = InboxServerClient(
@@ -118,13 +126,14 @@ struct InboxServerClientTests {
             post: transport.post,
             log: { _, _ in }
         )
-        #expecttry await (client.fetchPage(profileId: pid, cursor: "a b") == .rejected(code: nil, detail: nil))
+        let actual8 = try await client.fetchPage(profileId: pid, cursor: "a b")
+        #expect(actual8 == .rejected(code: nil, detail: nil))
     }
 
     // MARK: - Token failures
 
     @Test
-    func tokenFailuresMapToNotReadyOrUnavailable() async {
+    func tokenFailuresMapToNotReadyOrUnavailable() async throws {
         let transport = FakeTransport(status: 200)
         let cases: [(InboxTokenFailure, InboxServerResult<InboxServerPage>)] = [
             (.notReady, .notReady),
@@ -134,7 +143,8 @@ struct InboxServerClientTests {
         for (failure, expected) in cases {
             let tokens = FakeTokens()
             tokens.failure = failure
-            #expecttry await (fetch(transport, tokens: tokens) == expected)
+            let actual9 = try await fetch(transport, tokens: tokens)
+            #expect(actual9 == expected)
         }
         #expect(transport.calls.isEmpty)
     }
@@ -149,7 +159,7 @@ struct InboxServerClientTests {
     }
 
     @Test
-    func callerCancellationIsRethrown() async {
+    func callerCancellationIsRethrown() async throws {
         let tokens = FakeTokens()
         tokens.failure = CancellationError()
         let client = makeClient(tokens: tokens, transport: FakeTransport(status: 200))
@@ -159,10 +169,11 @@ struct InboxServerClientTests {
     }
 
     @Test
-    func cancellationWithALiveCallerMeansTheIdentityMoved() async {
+    func cancellationWithALiveCallerMeansTheIdentityMoved() async throws {
         let tokens = FakeTokens()
         tokens.failure = CancellationError()
-        #expecttry await (fetch(FakeTransport(status: 200), tokens: tokens) == .identityChanged)
+        let actual10 = try await fetch(FakeTransport(status: 200), tokens: tokens)
+        #expect(actual10 == .identityChanged)
     }
 
     // MARK: - 401
@@ -199,25 +210,27 @@ struct InboxServerClientTests {
     }
 
     @Test
-    func aPostRetryKeepsTheSameBody() async {
+    func aPostRetryKeepsTheSameBody() async throws {
         let transport = FakeTransport([response(401), response(200, Fixture.accepted(1))])
-        #expecttry await (submit(transport) == .success(1))
+        let actual11 = try await submit(transport)
+        #expect(actual11 == .success(1))
         #expect(transport.calls[0].body == transport.calls[1].body)
     }
 
     // MARK: - Identity
 
     @Test
-    func identityMovingBeforeSendDiscardsTheCall() async {
+    func identityMovingBeforeSendDiscardsTheCall() async throws {
         let transport = FakeTransport([response(200, okPage)])
         let tokens = FakeTokens()
         tokens.onToken = { tokens.bumpGeneration() }
-        #expecttry await (fetch(transport, tokens: tokens) == .identityChanged)
+        let actual12 = try await fetch(transport, tokens: tokens)
+        #expect(actual12 == .identityChanged)
         #expect(transport.calls.isEmpty)
     }
 
     @Test
-    func identityMovingDuringTheSendDiscardsTheAnswer() async {
+    func identityMovingDuringTheSendDiscardsTheAnswer() async throws {
         let tokens = FakeTokens()
         let client = InboxServerClient(
             tokens: tokens,
@@ -228,7 +241,8 @@ struct InboxServerClientTests {
             post: { _, _, _ in throw InboxAPITransportError.invalidURL },
             log: { _, _ in }
         )
-        #expecttry await (client.fetchPage(profileId: pid) == .identityChanged)
+        let actual13 = try await client.fetchPage(profileId: pid)
+        #expect(actual13 == .identityChanged)
     }
 
     // MARK: - Taxonomy
@@ -266,7 +280,7 @@ struct InboxServerClientTests {
     }
 
     @Test
-    func transportErrorsMapToUnavailableOrRejected() async {
+    func transportErrorsMapToUnavailableOrRejected() async throws {
         let cases: [(InboxAPITransportError, InboxServerResult<InboxServerPage>)] = [
             (.offline, .unavailable(.offline, retryAfter: nil)),
             (.network(.timedOut), .unavailable(.network, retryAfter: nil)),
@@ -275,15 +289,18 @@ struct InboxServerClientTests {
             (.insecureBaseURL, .rejected(code: nil, detail: nil))
         ]
         for (error, expected) in cases {
-            #expecttry await (fetch(FakeTransport([.failure(error)])) == expected)
+            let actual14 = try await fetch(FakeTransport([.failure(error)]))
+            #expect(actual14 == expected)
         }
     }
 
     @Test
-    func aSelfLoopCursorIsAProtocolFailure() async {
+    func aSelfLoopCursorIsAProtocolFailure() async throws {
         let loop = Fixture.page(next: "https://a.klaviyo.com/x?page%5Bcursor%5D=same")
-        #expecttry await (fetch(FakeTransport([response(200, loop)]), cursor: "same") == .protocolFailure)
-        #expecttry await (fetch(FakeTransport([response(200, loop)]), cursor: "other") != .protocolFailure)
+        let actual15 = try await fetch(FakeTransport([response(200, loop)]), cursor: "same")
+        #expect(actual15 == .protocolFailure)
+        let actual16 = try await fetch(FakeTransport([response(200, loop)]), cursor: "other")
+        #expect(actual16 != .protocolFailure)
     }
 
     @Test
@@ -294,7 +311,7 @@ struct InboxServerClientTests {
     }
 
     @Test
-    func submitRequiresAcceptedCountEqualToSent() async {
+    func submitRequiresAcceptedCountEqualToSent() async throws {
         let cases: [(String, InboxServerResult<Int>)] = [
             ("{\"data\":{\"attributes\":{\"accepted_count\":1}}}", .success(1)),
             ("{\"data\":{\"attributes\":{\"accepted_count\":0}}}", .protocolFailure),
@@ -303,7 +320,8 @@ struct InboxServerClientTests {
             ("{}", .protocolFailure)
         ]
         for (body, expected) in cases {
-            #expecttry await (submit(FakeTransport([response(200, body)])) == expected, "\(body)")
+            let actual17 = try await submit(FakeTransport([response(200, body)]))
+            #expect(actual17 == expected, "\(body)")
         }
     }
 }

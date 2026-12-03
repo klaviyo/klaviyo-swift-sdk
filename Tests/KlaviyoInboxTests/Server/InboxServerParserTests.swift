@@ -82,13 +82,16 @@ struct InboxServerParserTests {
     }
 
     @Test
-    func cursorKeepsItsEncodedBytes() {
+    func cursorKeepsItsEncodedBytes() throws {
         let link = "https://a.klaviyo.com/api/inbox-messages?profile_id=p&page%5Bcursor%5D=ab%2Bc%3D%3D&page%5Bsize%5D=5"
-        #expecttry(#require(parse(Fixture.page(next: link))).nextCursor == "ab%2Bc%3D%3D")
+        let actual18 = try #require(parse(Fixture.page(next: link))).nextCursor
+        #expect(actual18 == "ab%2Bc%3D%3D")
         let bracket = "https://a.klaviyo.com/x?page[cursor]=ab%2Bc"
-        #expecttry(#require(parse(Fixture.page(next: bracket))).nextCursor == "ab%2Bc")
+        let actual19 = try #require(parse(Fixture.page(next: bracket))).nextCursor
+        #expect(actual19 == "ab%2Bc")
         let withFragment = "https://a.klaviyo.com/x?page%5Bcursor%5D=q%3D#frag"
-        #expecttry(#require(parse(Fixture.page(next: withFragment))).nextCursor == "q%3D")
+        let actual20 = try #require(parse(Fixture.page(next: withFragment))).nextCursor
+        #expect(actual20 == "q%3D")
     }
 
     @Test
