@@ -35,6 +35,19 @@ package enum InboxPayloadParser {
         static let contentAvailable = "content-available"
         static let priority = "priority"
         static let sound = "sound"
+        static let sendToInbox = "send_to_inbox"
+    }
+
+    /// Whether the payload opts in to the Inbox with a top-level `send_to_inbox` of `true` or `1`, as a
+    /// Boolean, a number, or a string (`"true"` or `"1"`, trimmed and ignoring case), the same values the
+    /// Android SDK accepts. Absent, `false`, `0`, other numbers and any other string do not opt in.
+    package static func sendsToInbox(_ userInfo: [AnyHashable: Any]) -> Bool {
+        let value = PayloadValue.dictionary(userInfo)?[Key.sendToInbox]
+        if let string = value as? String {
+            let normalized = string.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            return normalized == "true" || normalized == "1"
+        }
+        return (value as? NSNumber)?.doubleValue == 1
     }
 
     /// Whether the payload carries Klaviyo `_k` metadata, regardless of whether it is usable.

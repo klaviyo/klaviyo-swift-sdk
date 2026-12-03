@@ -33,6 +33,29 @@ struct InboxCaptureTests {
         #expect(sink.records.first?.receivedAt == now)
     }
 
+    @Test(arguments: ["true", "1", #""true""#, #""TRUE""#, #""TrUe""#, #"" true ""#, #""1""#, #"" 1 ""#])
+    func sendToInboxTrueReachesTheSink(value: String) async {
+        let sink = RecordingInboxCaptureSink(result: .captured)
+        let userInfo = InboxPayloadFixtures.userInfo(InboxPayloadFixtures.minimal(sendToInbox: value))
+        let result = await makeCapture(sink: sink).capture(userInfo: userInfo)
+        #expect(result == .captured)
+        #expect(sink.records.count == 1)
+    }
+
+    /// Raw JSON values for `send_to_inbox` that do not opt in; `nil` leaves the key out.
+    private static let nonOptInValues: [String?] = [
+        nil, "false", "0", "2", "-1", "1.5", "null", "{}", "\"false\"", "\"0\"", "\"2\"", "\"yes\"", "\"\""
+    ]
+
+    @Test(arguments: nonOptInValues)
+    func absentOrNonTrueSendToInboxIsSkippedWithoutCallingTheSink(value: String?) async {
+        let sink = RecordingInboxCaptureSink()
+        let userInfo = InboxPayloadFixtures.userInfo(InboxPayloadFixtures.minimal(sendToInbox: value))
+        let result = await makeCapture(sink: sink).capture(userInfo: userInfo)
+        #expect(result == .skipped)
+        #expect(sink.records.isEmpty)
+    }
+
     @Test
     func withoutNotificationPermissionSkipsWithoutCallingTheSink() async {
         let sink = RecordingInboxCaptureSink()

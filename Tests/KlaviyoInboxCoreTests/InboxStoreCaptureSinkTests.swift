@@ -23,7 +23,7 @@ struct InboxStoreCaptureSinkTests {
 
     /// A Klaviyo push with its own `tm` and company, so two companies can share one store.
     private func push(tm transmissionID: String, company: String) -> [AnyHashable: Any] {
-        InboxPayloadFixtures.userInfo(#"{"body": {"_k": {"tm": "\#(transmissionID)", "c": "\#(company)", "timestamp": "\#(InboxPayloadFixtures.timestamp)"}}}"#)
+        InboxPayloadFixtures.userInfo(#"{"body": {"_k": {"tm": "\#(transmissionID)", "c": "\#(company)", "timestamp": "\#(InboxPayloadFixtures.timestamp)"}}, "send_to_inbox": true}"#)
     }
 
     private func makeCapture(

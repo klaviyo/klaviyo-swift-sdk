@@ -21,6 +21,8 @@ extension KlaviyoInboxExtensionSDK {
     ///
     /// - Important: Delivery needs `mutable-content: 1` on the push. Without it the system shows the
     ///   alert but never runs the extension, so nothing is captured.
+    /// - Important: Only a push whose top-level `send_to_inbox` is `true` or `1` is captured. The
+    ///   strings `"true"` and `"1"` count, ignoring case and surrounding whitespace.
     public static func capture(userInfo: [AnyHashable: Any]) async {
         _ = await InboxCapture().capture(userInfo: userInfo)
     }
