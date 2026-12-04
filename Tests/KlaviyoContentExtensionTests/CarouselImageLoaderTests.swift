@@ -85,6 +85,22 @@ final class CarouselImageLoaderTests: XCTestCase {
         XCTAssertEqual(image.size, CGSize(width: 200, height: 100))
     }
 
+    func testWideGamutImageKeepsItsColorSpace() throws {
+        let displayP3 = try XCTUnwrap(CGColorSpace(name: CGColorSpace.displayP3))
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: 800, height: 800, bitsPerComponent: 8, bytesPerRow: 0, space: displayP3,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(CGColor(colorSpace: displayP3, components: [0, 1, 0, 1]) ?? UIColor.green.cgColor)
+        context.fill(CGRect(x: 0, y: 0, width: 800, height: 800))
+        let source = try UIImage(cgImage: XCTUnwrap(context.makeImage()))
+        let url = try Fixtures.pngFile(source, testCase: self)
+
+        let image = try XCTUnwrap(CarouselImageLoader.image(at: url, pixelSize: target, scale: 1))
+
+        XCTAssertEqual(image.cgImage?.colorSpace?.name, CGColorSpace.displayP3, "not clipped to sRGB")
+    }
+
     func testMissingFileReturnsNil() {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("missing-\(UUID()).png")
 

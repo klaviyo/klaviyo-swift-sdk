@@ -100,13 +100,13 @@ enum CarouselImageLoader {
             y: ((CGFloat(image.height) - height) / 2).rounded(.down)
         )
 
-        guard let context = CGContext(
+        guard let space = rgbColorSpace(of: image), let context = CGContext(
             data: nil,
             width: Int(width),
             height: Int(height),
             bitsPerComponent: 8,
             bytesPerRow: 0,
-            space: CGColorSpaceCreateDeviceRGB(),
+            space: space,
             bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
         ) else {
             return nil
@@ -119,5 +119,12 @@ enum CarouselImageLoader {
             in: CGRect(x: -origin.x, y: -bottomMargin, width: CGFloat(image.width), height: CGFloat(image.height))
         )
         return context.makeImage()
+    }
+
+    /// The image's own colour space when it's RGB, so wide-gamut (Display P3) photos keep their colours,
+    /// otherwise sRGB. Grayscale and CMYK sources are converted to it as they're drawn.
+    private static func rgbColorSpace(of image: CGImage) -> CGColorSpace? {
+        if let space = image.colorSpace, space.model == .rgb { return space }
+        return CGColorSpace(name: CGColorSpace.sRGB)
     }
 }

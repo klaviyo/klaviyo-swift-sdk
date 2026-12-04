@@ -56,6 +56,11 @@ open class KlaviyoCarouselViewController: UIViewController, UNNotificationConten
         controller.extensionContext?.performNotificationDefaultAction()
     }
 
+    deinit {
+        // Queued decodes for a dismissed notification would otherwise still run, then be discarded.
+        imageLoad.cancel()
+    }
+
     override open func viewDidLoad() {
         super.viewDidLoad()
 
