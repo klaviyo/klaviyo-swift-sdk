@@ -113,9 +113,18 @@ Once integrated, your marketing team will be able to better understand your app 
       <details>
       <summary>CocoaPods</summary>
 
-      KlaviyoSwift is available through [CocoaPods](https://cocoapods.org/pods/KlaviyoSwift).
+      > **CocoaPods is the legacy install path.** Swift Package Manager is the default. CocoaPods trunk has been read-only since December 2, 2026, so SDK releases after 5.6.0 are not published there. This repository serves them as a CocoaPods source, until the May 2027 release.
+      >
+      > **A Podfile that is not changed keeps resolving to 5.6.0, with no warning.** To get a newer release you must change your Podfile as described below.
 
-      1. To install, add the following lines to your Podfile. Be sure to replace `YourAppTarget` and `YourAppNotificationServiceExtenionTarget` with the names of your app and notification service extension targets respectively.
+      1. Add these two lines at the top of your Podfile, above any `target`. Both are required: the second serves `AnyCodable-FlightSchool`, which the SDK depends on.
+
+      ```ruby
+      source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
+      source 'https://cdn.cocoapods.org/'
+      ```
+
+      2. Add the pods. Be sure to replace `YourAppTarget` and `YourAppNotificationServiceExtenionTarget` with the names of your app and notification service extension targets respectively.
 
       ```ruby
       target 'YourAppTarget' do
@@ -130,8 +139,9 @@ Once integrated, your marketing team will be able to better understand your app 
         pod 'KlaviyoSwiftExtension'
       end
       ```
-      2. Run `pod install` to complete the integration.
-      The library can be kept up-to-date via `pod update KlaviyoSwift` and `pod update KlaviyoSwiftExtension`.
+      3. Run `pod install` to complete the integration. If your project is already locked to an earlier release, run `pod update` for the Klaviyo pods you use (for example `pod update KlaviyoSwift KlaviyoSwiftExtension`) instead, because `pod install` keeps the locked version.
+
+      Already pinned to 5.6.0 or earlier from CocoaPods trunk? Nothing breaks: those releases stay on trunk. Referencing this repository with `:git` and a branch, a commit or no ref, or with `:path`, stopped working because the podspecs are no longer at the repository root. Use the `source` lines above. See [Specs/README.md](Specs/README.md) for what was tested.
       </details>
 
 4. Finally, in the `NotificationService.swift` file add the code for the two required delegates from [this](Examples/KlaviyoSwiftExamples/SPMExample/NotificationServiceExtension/NotificationService.swift) file.

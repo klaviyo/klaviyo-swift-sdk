@@ -1,43 +1,17 @@
-# SPIKE (MAGE-1867): comments below show how to point this app at unpublished pods.
-# The active lines at the bottom are unchanged: they install 5.6.0 from CocoaPods trunk.
+# CocoaPods is the legacy install path. Trunk is read-only since Dec 2, 2026, so releases after 5.6.0 are
+# served from this repository's Specs/ folder. An unchanged Podfile keeps resolving to 5.6.0, with no warning.
 #
-# trunk is read-only since Dec 2, 2026 and 5.7.0 is not on it. A plain `pod 'KlaviyoSwift'`
-# (or an unchanged Podfile) silently resolves to the frozen 5.6.0.
-#
-# --- Option 1: use this repo as a CocoaPods source (tested with a local bare repo) -----------
-# CocoaPods only reads Specs/ from the source repo's DEFAULT branch, and `url#branch` is
-# rejected. So this cannot point at a feature branch; a repo or local clone whose default
-# branch holds Specs/ is needed. Both source lines are required (AnyCodable-FlightSchool is
-# on trunk). Once Specs/ is on master this becomes:
+# To use a newer release, add both lines here, above the targets, and run `pod update` for the pods below:
 #
 #   source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
-#   source 'https://cdn.cocoapods.org/'
+#   source 'https://cdn.cocoapods.org/'   # also needed: AnyCodable-FlightSchool is on trunk
 #
-# and the pod lines below drop their versions (or use '5.7.0').
-# Already locked to 5.6.0? Run `pod update KlaviyoSwift KlaviyoSwiftExtension`;
-# `pod install` alone keeps the lockfile version.
-#
-# --- Option 2: override individual pods with :git (tested with :tag, :branch not run) -------
-# Works for unpublished code on any branch. Every Klaviyo pod in the dependency chain must
-# be listed, because a podspec cannot say where its own dependencies live:
-# KlaviyoSwift needs KlaviyoCore, and KlaviyoLocation needs KlaviyoSwift and KlaviyoCore.
-#
-#   sdk = 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
-#   branch = 'your-branch-name' # must be pushed; use :commit => '<sha>' to pin an exact commit
-#   pod 'KlaviyoCore',          :git => sdk, :branch => branch
-#   pod 'KlaviyoSwift',         :git => sdk, :branch => branch
-#   pod 'KlaviyoForms',         :git => sdk, :branch => branch
-#   pod 'KlaviyoLocation',      :git => sdk, :branch => branch
-#   pod 'KlaviyoSwiftExtension', :git => sdk, :branch => branch  # extension target
-#
-# The branch's podspecs must exist at the repo root, with matching versions.
-#
-# --- Option 3: local checkout with :path (the usual local-dev route) ------------------------
-#   sdk_path = '../../..' # repo root, where the *.podspec files live
-#   pod 'KlaviyoCore',  :path => sdk_path   # likewise for each pod above
-#
-# After changing a pod's source, run `pod install` (or `pod update <names>` if the lockfile
-# has them). Stale downloads can be cleared with `pod cache clean --all`.
+# Testing unpublished code: there are no podspecs at the repository root any more, so `:path` and `:git`
+# with a branch, commit or no ref do not work. Point `:podspec` at a copy of a spec from Specs/<Pod>/<version>/
+# whose `s.source` is `{ :git => '<repo url>', :branch => '<branch>' }` (or `:commit => '<sha>'`). Every Klaviyo
+# pod in the chain needs its own line and copy, because a podspec cannot say where its dependencies live.
+# The branch must be committed: uncommitted edits are never visible. After a change, delete Pods/ and run
+# `pod install`. See Specs/README.md.
 
 platform :ios, '13.0'
 use_frameworks!
