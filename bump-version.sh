@@ -51,10 +51,24 @@ echo ""
 echo "Updating $VERSION_SWIFT..."
 sed_inplace "s/__klaviyoSwiftVersion = \"$currentVersion\"/__klaviyoSwiftVersion = \"$newVersion\"/" "$VERSION_SWIFT"
 
-# 2. Update podspecs
+# 2. Add the new version's podspecs under Specs/<Pod>/<version>/ and leave the old version in place,
+#    because a Podfile pinned to an earlier release must keep resolving. The podspec is copied from the
+#    current version's folder, then the version and the Klaviyo dependency pins are rewritten.
 echo "Updating podspecs..."
+PODS="KlaviyoCore KlaviyoSwift KlaviyoSwiftExtension KlaviyoForms KlaviyoLocation"
+for pod in $PODS; do
+  from="Specs/$pod/$currentVersion/$pod.podspec"
+  to_dir="Specs/$pod/$newVersion"
+  if [[ ! -f "$from" ]]; then
+    echo "Error: $from not found, cannot create the $newVersion podspec"
+    exit 1
+  fi
+  mkdir -p "$to_dir"
+  cp "$from" "$to_dir/$pod.podspec"
+done
 
-for podspec in *.podspec; do
+for pod in $PODS; do
+  podspec="Specs/$pod/$newVersion/$pod.podspec"
   sed_inplace "s/s.version          = \"$currentVersion\"/s.version          = \"$newVersion\"/" "$podspec"
   # matches any s.dependency 'Klaviyo<Module>', '~> <version>' pin
   sed_inplace "s/'Klaviyo\([A-Za-z]*\)', '~> $currentVersion'/'Klaviyo\1', '~> $newVersion'/g" "$podspec"

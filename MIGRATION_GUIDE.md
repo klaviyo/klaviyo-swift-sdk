@@ -3,6 +3,23 @@
 
 This guide outlines how developers can migrate from older versions of our SDK to newer ones.
 
+## Migrating to the next release: CocoaPods now comes from this repository
+
+CocoaPods trunk has been read-only since December 2, 2026, so releases after 5.6.0 are not published there. They are served from the `Specs/` folder of this repository, until the May 2027 release. Swift Package Manager is the default and needs no change.
+
+**If you use CocoaPods and want a release after 5.6.0**, add both lines at the top of your Podfile, then run `pod update` for the Klaviyo pods you use:
+
+```ruby
+source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
+source 'https://cdn.cocoapods.org/'
+```
+
+A Podfile that is not changed keeps resolving to 5.6.0, with no warning.
+
+**What keeps working:** a trunk pin to 5.6.0 or earlier, and `:git` with `:tag` set to 5.6.0 or earlier, because those tags still contain their own podspecs.
+
+**What stops working:** referencing this repository with `:git` and no ref, `:branch` or `:commit`, with `:path`, or with `:tag` set to a release after 5.6.0. The podspecs are no longer at the repository root. CocoaPods reports "Unable to find a specification" or "No podspec found". Use the `source` lines. To test unpublished code, point `:podspec` at a copy of the spec whose `s.source` names your branch or commit.
+
 ## Migrating to v5.5.0
 
 ### In-App Forms

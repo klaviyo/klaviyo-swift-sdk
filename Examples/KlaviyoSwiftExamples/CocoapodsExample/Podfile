@@ -1,3 +1,8 @@
+# Releases after 5.6.0 are served from this repository's Specs/ folder (see Specs/README.md), so both sources
+# are needed once the pins below move past 5.6.0. Trunk still serves 5.6.0 and earlier.
+source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
+source 'https://cdn.cocoapods.org/'
+
 platform :ios, '13.0'
 use_frameworks!
 
