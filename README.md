@@ -38,6 +38,7 @@
   - [Handling background notifications (content-available)](#handling-background-notifications-content-available)
   - [Custom Data](#custom-data)
   - [Push Action Buttons](#push-action-buttons)
+  - [Push Carousels](#push-carousels)
 - [Deep Linking](#deep-linking)
   - [Adding link-handling logic](#adding-link-handling-logic)
   - [Handling URL Schemes](#handling-url-schemes)
@@ -651,6 +652,53 @@ To test push action buttons, use Apple's official [push notification console](ht
   }
 }
 ```
+
+### Push Carousels
+
+A carousel push shows 2 to 5 swipeable image cards when the notification is expanded. Each card can open your app, open a deep link, or open a web URL. Showing cards on iOS needs a Notification Content Extension that you add to your app. Without one, a carousel push is shown as a standard notification with its title, body and buttons.
+
+Carousels also need the [Notification Service Extension and App Group](#installation) set up for rich push. The service extension downloads each card's image and attaches it to the notification.
+
+#### Step 1: Add a Notification Content Extension
+
+1. In Xcode, select File > New > Target, choose **Notification Content Extension**, and add it to your app.
+2. Add the `KlaviyoContentExtension` library to the new target: through SPM, or with `pod 'KlaviyoContentExtension'` in that target's section of your Podfile.
+3. Delete the storyboard the template created, and remove `NSExtensionMainStoryboard` from the extension's `Info.plist`.
+4. Replace the template's view controller with a subclass of `KlaviyoCarouselViewController`:
+
+```swift
+import KlaviyoContentExtension
+
+class NotificationViewController: KlaviyoCarouselViewController {}
+```
+
+#### Step 2: Configure the extension's `Info.plist`
+
+Under `NSExtension`, set `NSExtensionPrincipalClass` to `$(PRODUCT_MODULE_NAME).NotificationViewController`, and set these keys under `NSExtensionAttributes`:
+
+| Key | Type | Value |
+|-----|------|-------|
+| `UNNotificationExtensionCategory` | String | `com.klaviyo.carousel` |
+| `UNNotificationExtensionUserInteractionEnabled` | Boolean | `YES` |
+| `UNNotificationExtensionDefaultContentHidden` | Boolean | `NO` |
+| `UNNotificationExtensionInitialContentSizeRatio` | Number | `1` |
+
+`UNNotificationExtensionUserInteractionEnabled` is required. Without it, cards can't be swiped or tapped.
+
+#### Step 3: Add the App Group to the content extension
+
+Add the same App Group your app and Notification Service Extension use to the content extension (Signing & Capabilities > App Groups). Then add `klaviyo_app_group` to the content extension's `Info.plist` with the App Group name.
+
+When a card is tapped, the content extension saves which card it was to the App Group and opens your app. `handle(notificationResponse:)`, or automatic push open tracking, then reads it, opens that card's link, and adds these properties to the `$opened_push` event:
+
+| Property | Value |
+|----------|-------|
+| `Card Position` | The tapped card's position, starting at 1 |
+| `Card Title` | The card's title, if it has one |
+| `Card Action` | `Open App`, `Deep Link` or `Open URL` |
+| `Card Link` | The card's link, if it has one |
+
+Without the App Group, a card tap still opens your app, but at the notification's own link, and the event has no card properties. Taps on the notification itself or on a button never include card properties.
 
 ## Deep Linking
 
