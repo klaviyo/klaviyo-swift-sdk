@@ -76,12 +76,13 @@ extension UNNotificationResponse {
             position: position,
             title: nonBlank(card["title"]),
             action: (card["action"] as? String).flatMap(ActionType.init(rawValue:)),
-            url: (card["url"] as? String).flatMap(URL.init(string:))
+            url: nonBlank(card["url"]).flatMap(URL.init(string:))
         )
     }
 }
 
-/// Blank titles count as no title, matching the NSE parser.
+/// Blank strings count as no value, matching the NSE parser. Without this, a whitespace-only `url`
+/// on an `open_app` card (which the parser accepts) would be percent-encoded into `Card Link`.
 private func nonBlank(_ value: Any?) -> String? {
     guard let string = value as? String,
           !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }

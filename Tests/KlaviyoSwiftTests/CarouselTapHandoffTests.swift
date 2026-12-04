@@ -194,6 +194,23 @@ final class CarouselTapHandoffTests: XCTestCase {
         XCTAssertNil(properties["Card Link"], "an open_app card has no link")
     }
 
+    func testBlankCardUrlSendsNoCardLink() async throws {
+        let userInfo: [AnyHashable: Any] = [
+            "body": [
+                "_k": ["tm": "carousel_tap_test"],
+                "carousel_cards": [
+                    ["action": "open_app", "url": "  ", "image_url": "https://example.com/1.jpg"]
+                ]
+            ]
+        ]
+        writeHandoff(position: 1)
+
+        let properties = try await handle(userInfo: userInfo)
+
+        XCTAssertEqual(properties["Card Position"] as? Int, 1)
+        XCTAssertNil(properties["Card Link"], "a blank url counts as no link")
+    }
+
     func testDisallowedSchemeCardIsNotOpened() async throws {
         writeHandoff(position: 4)
         let notOpened = expectNoLinkOpened()
