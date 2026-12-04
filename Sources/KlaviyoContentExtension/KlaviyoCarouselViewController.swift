@@ -34,6 +34,14 @@ open class KlaviyoCarouselViewController: UIViewController, UNNotificationConten
     private(set) var cardViews: [CarouselCardView] = []
     private var layout = CarouselLayout(cards: [], fullTextHeight: 0)
     private var requestIdentifier = ""
+    private var imageLoad = CarouselImageLoadToken()
+
+    /// The serial queue card images decode on, one at a time in card order, so the extension holds at
+    /// most one decode in memory. Overridable for tests.
+    var imageQueue = DispatchQueue(label: "com.klaviyo.carousel.images", qos: .userInitiated)
+
+    /// Decodes a card image from its attachment at a pixel size and scale. Overridable for tests.
+    var loadImage: (URL, CGSize, CGFloat) -> UIImage? = CarouselImageLoader.image(at:pixelSize:scale:)
 
     /// The App Group defaults the card-tap handoff is written to. Overridable for tests.
     var appGroupDefaults: () -> UserDefaults? = {
@@ -46,6 +54,11 @@ open class KlaviyoCarouselViewController: UIViewController, UNNotificationConten
     /// Opens the app as a body tap. Overridable for tests, since `extensionContext` is system-provided.
     var performDefaultAction: (KlaviyoCarouselViewController) -> Void = { controller in
         controller.extensionContext?.performNotificationDefaultAction()
+    }
+
+    deinit {
+        // Queued decodes for a dismissed notification would otherwise still run, then be discarded.
+        imageLoad.cancel()
     }
 
     override open func viewDidLoad() {
@@ -113,7 +126,7 @@ open class KlaviyoCarouselViewController: UIViewController, UNNotificationConten
 
     // MARK: - Private Methods
 
-    private func show(_ cards: [CarouselCard]) {
+    func show(_ cards: [CarouselCard]) {
         loadViewIfNeeded()
         let traits = traitCollection
         layout = CarouselLayout(cards: cards, fullTextHeight: CarouselCardView.textHeight(for: traits))
@@ -140,6 +153,44 @@ open class KlaviyoCarouselViewController: UIViewController, UNNotificationConten
 
         let width = view.bounds.width
         preferredContentSize = CGSize(width: width, height: cards.isEmpty ? 0 : layout.contentHeight(forWidth: width))
+        loadImages(for: cards, cardWidth: width)
+    }
+
+    /// Decodes each card's image on ``imageQueue`` and sets it on the card's view, cancelling any load
+    /// still running for cards an earlier ``show(_:)`` displayed.
+    ///
+    /// The queued work captures no views and only a weak `self`, used back on the main thread, so a
+    /// view can never be released, or a test seam read, off the main thread.
+    private func loadImages(for cards: [CarouselCard], cardWidth: CGFloat) {
+        imageLoad.cancel()
+        let token = CarouselImageLoadToken()
+        imageLoad = token
+
+        let scale = traitCollection.displayScale > 0 ? traitCollection.displayScale : UIScreen.main.scale
+        let pixelSize = CarouselImageLoader.pixelSize(forCardWidth: cardWidth, displayScale: scale)
+        let loadImage = loadImage
+        for card in cards {
+            guard let url = card.imageURL else { continue }
+            let position = card.position
+            imageQueue.async { [weak self] in
+                guard !token.isCancelled else { return }
+                let image = loadImage(url, pixelSize, scale)
+                DispatchQueue.main.async {
+                    guard !token.isCancelled else { return }
+                    self?.setImage(image, forCardAt: position)
+                }
+            }
+        }
+    }
+
+    private func setImage(_ image: UIImage?, forCardAt position: Int) {
+        guard let image else {
+            if #available(iOS 14.0, *) {
+                Logger.carousel.debug("Card \(position) image couldn't be decoded; showing a placeholder.")
+            }
+            return
+        }
+        cardViews.first { $0.card.position == position }?.image = image
     }
 
     @objc
