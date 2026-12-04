@@ -1,17 +1,7 @@
-# CocoaPods is the legacy install path. Trunk is read-only since Dec 2, 2026, so releases after 5.6.0 are
-# served from this repository's Specs/ folder. An unchanged Podfile keeps resolving to 5.6.0, with no warning.
-#
-# To use a newer release, add both lines here, above the targets, and run `pod update` for the pods below:
-#
-#   source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
-#   source 'https://cdn.cocoapods.org/'   # also needed: AnyCodable-FlightSchool is on trunk
-#
-# Testing unpublished code: there are no podspecs at the repository root any more, so `:path` and `:git`
-# with a branch, commit or no ref do not work. Point `:podspec` at a copy of a spec from Specs/<Pod>/<version>/
-# whose `s.source` is `{ :git => '<repo url>', :branch => '<branch>' }` (or `:commit => '<sha>'`). Every Klaviyo
-# pod in the chain needs its own line and copy, because a podspec cannot say where its dependencies live.
-# The branch must be committed: uncommitted edits are never visible. After a change, delete Pods/ and run
-# `pod install`. See Specs/README.md.
+# Releases after 5.6.0 are served from this repository's Specs/ folder (see Specs/README.md), so both sources
+# are needed once the pins below move past 5.6.0. Trunk still serves 5.6.0 and earlier.
+source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
+source 'https://cdn.cocoapods.org/'
 
 platform :ios, '13.0'
 use_frameworks!
