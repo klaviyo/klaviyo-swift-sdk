@@ -102,7 +102,7 @@ jobs:
           thread_ts: ${{ inputs.slack_thread_ts }}
           status: ${{ job.status == 'success' && 'success' || (job.status == 'cancelled' && 'stopped' || 'failure') }}
           title: Swift SDK `${{ env.TAG }}` CocoaPods verify ${{ job.status == 'success' && 'passed' || (job.status == 'cancelled' && (steps.stop.outputs.timed_out == 'true' && 'timed out' || 'cancelled') || 'failed') }}
-          body: CocoaPods install and build at `${{ env.TAG }}`. A failure here means the Specs/ tree at the tag is wrong, so `pod install` through the documented source lines would not give customers `${{ env.TAG }}`.
+          body: CocoaPods install and build at `${{ env.TAG }}`. Verification failed if this is not a pass. Check the failing step on the run; a spec, install or build problem means `pod install` through the documented source lines would not give customers `${{ env.TAG }}`.
           fields: |
             Version: `${{ env.TAG }}`
             Commit: `${{ env.SHORT_SHA }}`

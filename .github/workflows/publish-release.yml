@@ -113,7 +113,7 @@ jobs:
           ts: ${{ env.SLACK_TS }}
           status: failure
           title: Swift SDK `${{ inputs.version }}` release stopped, CocoaPods verify failed
-          body: The Specs/ tree at this commit does not install and build through the documented source lines. Nothing was published.
+          body: CocoaPods verification failed at this commit. Check the failing step on the run; a spec, install or build problem means customers following the documented source lines would not get this version. Nothing was published.
           fields: |
             Version: `${{ inputs.version }}`
             Commit: `${{ env.SHORT_SHA }}`
@@ -273,7 +273,7 @@ jobs:
   # Rejected approvals and cancelled runs skip every failure() Slack step.
   stopped:
     name: Notify Slack if stopped
-    needs: [prepare, publish]
+    needs: [prepare, pods-verify, publish]
     if: always() && !inputs.dry_run && (contains(needs.*.result, 'cancelled') || needs.publish.result == 'failure')
     runs-on: ubuntu-24.04
     timeout-minutes: 5

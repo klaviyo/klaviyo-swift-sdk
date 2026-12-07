@@ -36,6 +36,7 @@ TAG="$VERSION" # specs/tags carry the full version, including a prerelease suffi
 
 mkdir -p "$WORK_DIR"
 cd "$WORK_DIR"
+WORK_DIR="$(pwd -P)" # absolute, so the file:// URLs below resolve for a relative work-dir argument
 
 # --- 1. A source repo for the specs.
 echo "::group::Prepare specs source for $VERSION${REF:+ at $REF}"
