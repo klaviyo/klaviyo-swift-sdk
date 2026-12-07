@@ -75,10 +75,11 @@ echo "::endgroup::"
 
 # --- 2. The customer-shape app: CocoapodsExample, taken from the same commit or tag as the specs.
 #        bump-version.sh rewrites its pins each release, so a stale example fails here too.
-EXAMPLE_SRC="specs-src/Examples/KlaviyoSwiftExamples/CocoapodsExample"
-test -f "$EXAMPLE_SRC/Podfile" || { echo "::error::$TAG has no $EXAMPLE_SRC/Podfile"; exit 1; }
-rm -rf app && cp -R "$EXAMPLE_SRC" app
-cd app
+#        The example reads sibling folders (Shared/), so the whole examples folder is copied.
+EXAMPLES_SRC="specs-src/Examples/KlaviyoSwiftExamples"
+test -f "$EXAMPLES_SRC/CocoapodsExample/Podfile" || { echo "::error::$TAG has no $EXAMPLES_SRC/CocoapodsExample/Podfile"; exit 1; }
+rm -rf examples && cp -R "$EXAMPLES_SRC" examples
+cd examples/CocoapodsExample
 stale=$(grep -E "^[[:space:]]*pod[[:space:]]+'Klaviyo[A-Za-z]*'" Podfile | grep -v "'$VERSION'" || true)
 if [ -n "$stale" ]; then
   echo "::error::CocoapodsExample/Podfile is not pinned to $VERSION (bump-version.sh should have updated it):"
