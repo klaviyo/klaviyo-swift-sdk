@@ -44,6 +44,31 @@ if [[ "$newVersion" == "$currentVersion" ]]; then
   exit 0
 fi
 
+PODS="KlaviyoCore KlaviyoSwift KlaviyoSwiftExtension KlaviyoForms KlaviyoLocation"
+
+# Preflight: confirm the repo is consistent at the current version and the new version's folders are free,
+# before any file is changed, so a failed bump never leaves a half-bumped repo. The first check is the
+# same scripts/check-version.sh the release workflows run, so the report reads the same way.
+# GITHUB_ENV is cleared so the preflight does not set the release workflows' Slack variables.
+if ! GITHUB_ENV="" bash scripts/check-version.sh "$currentVersion"; then
+  echo ""
+  echo "❌ Cannot bump $currentVersion -> $newVersion: the repo is not consistent at $currentVersion. Nothing was changed."
+  echo "Version.swift says $currentVersion and the five podspecs must be at Specs/<Pod>/$currentVersion/."
+  echo "Specs/KlaviyoSwift currently holds: $(find Specs/KlaviyoSwift -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sed 's|.*/||' | tr '\n' ' ')"
+  exit 1
+fi
+
+existing=""
+for pod in $PODS; do
+  if [[ -e "Specs/$pod/$newVersion" ]]; then
+    existing="$existing\n❌ Specs/$pod/$newVersion already exists"
+  fi
+done
+if [[ -n "$existing" ]]; then
+  echo -e "❌ Cannot bump to $newVersion: its podspec folders already exist. Nothing was changed.$existing"
+  exit 1
+fi
+
 echo "Bumping version: $currentVersion -> $newVersion"
 echo ""
 
@@ -55,14 +80,9 @@ sed_inplace "s/__klaviyoSwiftVersion = \"$currentVersion\"/__klaviyoSwiftVersion
 #    because a Podfile pinned to an earlier release must keep resolving. The podspec is copied from the
 #    current version's folder, then the version and the Klaviyo dependency pins are rewritten.
 echo "Updating podspecs..."
-PODS="KlaviyoCore KlaviyoSwift KlaviyoSwiftExtension KlaviyoForms KlaviyoLocation"
 for pod in $PODS; do
   from="Specs/$pod/$currentVersion/$pod.podspec"
   to_dir="Specs/$pod/$newVersion"
-  if [[ ! -f "$from" ]]; then
-    echo "Error: $from not found, cannot create the $newVersion podspec"
-    exit 1
-  fi
   mkdir -p "$to_dir"
   cp "$from" "$to_dir/$pod.podspec"
 done
