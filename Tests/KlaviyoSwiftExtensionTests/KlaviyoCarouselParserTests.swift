@@ -137,4 +137,30 @@ class KlaviyoCarouselParserTests: XCTestCase {
             XCTAssertEqual(result?.count, 2, "\(invalid) should be skipped")
         }
     }
+
+    // MARK: - Carousel text
+
+    func testParseCarouselText_ReadsBothKeysFromBody() {
+        let text = KlaviyoCarouselParser.parseCarouselText(from: [
+            "body": ["_k": [:], "carousel_title": "Carousel title", "carousel_body": "Carousel body"]
+        ])
+        XCTAssertEqual(text.title, "Carousel title")
+        XCTAssertEqual(text.body, "Carousel body")
+    }
+
+    func testParseCarouselText_TreatsAbsentNullBlankAndNonStringAsNoValue() {
+        XCTAssertNil(KlaviyoCarouselParser.parseCarouselText(from: [:]).title)
+        let text = KlaviyoCarouselParser.parseCarouselText(from: [
+            "body": ["carousel_title": NSNull(), "carousel_body": " \n "]
+        ])
+        XCTAssertNil(text.title)
+        XCTAssertNil(text.body)
+        XCTAssertNil(KlaviyoCarouselParser.parseCarouselText(from: ["body": ["carousel_title": 42]]).title)
+    }
+
+    func testParseCarouselText_IgnoresTopLevelKeys() {
+        // The contract puts the keys inside `body` beside `_k`, not at the top level
+        let text = KlaviyoCarouselParser.parseCarouselText(from: ["carousel_title": "Wrong place", "body": [:]])
+        XCTAssertNil(text.title)
+    }
 }

@@ -36,6 +36,10 @@ package struct CarouselCardDefinition: Equatable {
 /// }
 /// ```
 ///
+/// The carousel's own text can sit beside the cards in `body.carousel_title` and `body.carousel_body`.
+/// When present, the standard `aps.alert` title and body hold the fallback text instead, which older
+/// SDKs and pushes that can't show the carousel display.
+///
 /// The validation rules match the Android SDK so both platforms drop the same cards.
 package enum KlaviyoCarouselParser {
     package static let minimumCards = 2
@@ -74,6 +78,16 @@ package enum KlaviyoCarouselParser {
             return nil
         }
         return cards
+    }
+
+    /// The carousel's own title and body, shown only when the carousel renders.
+    ///
+    /// Each is nil when its key is absent, `null` or blank, and the notification's standard text applies.
+    ///
+    /// - Parameter userInfo: The notification's userInfo dictionary
+    package static func parseCarouselText(from userInfo: [AnyHashable: Any]) -> (title: String?, body: String?) {
+        let body = userInfo["body"] as? [String: Any]
+        return (nonBlankString(body?["carousel_title"]), nonBlankString(body?["carousel_body"]))
     }
 
     // MARK: - Private Methods
