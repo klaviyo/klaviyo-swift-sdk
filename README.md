@@ -140,9 +140,9 @@ Once integrated, your marketing team will be able to better understand your app 
         pod 'KlaviyoSwiftExtension'
       end
       ```
-      3. Run `pod install` to complete the integration. If your project is already locked to an earlier release, run `pod update` for the Klaviyo pods you use (for example `pod update KlaviyoSwift KlaviyoSwiftExtension`) instead, because `pod install` keeps the locked version.
+      3. Run `pod install` to complete the integration. If your project is already locked to an earlier release, run `pod update` for the Klaviyo pods you use (for example `pod update KlaviyoSwift KlaviyoSwiftExtension`) instead, because `pod install` keeps the locked version. If a Klaviyo pod in your Podfile has a version requirement that excludes the release you want (for example `pod 'KlaviyoSwift', '5.6.0'`), change that requirement first, because `pod update` respects it.
 
-      Already pinned to 5.6.0 or earlier from CocoaPods trunk? Nothing breaks: those releases stay on trunk. Referencing this repository with `:git` and a branch, a commit or no ref, or with `:path`, stopped working because the podspecs are no longer at the repository root. Use the `source` lines above.
+      Already pinned to 5.6.0 or earlier from CocoaPods trunk? Nothing breaks: those releases stay on trunk. Referencing this repository with `:git` and a branch, a commit or no ref, or with `:path`, stopped working because the podspecs are no longer at the repository root. Replace those pod lines with normal ones such as `pod 'KlaviyoSwift'`, and add the `source` lines above. Adding the sources alone does not replace a `:git` or `:path` declaration.
       </details>
 
 4. Finally, in the `NotificationService.swift` file add the code for the two required delegates from [this](Examples/KlaviyoSwiftExamples/SPMExample/NotificationServiceExtension/NotificationService.swift) file.
