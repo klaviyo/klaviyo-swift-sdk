@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Verifies the legacy CocoaPods path for a klaviyo-swift-sdk release.
-# Installs every Klaviyo pod through a Podfile that uses the SDK repo as a CocoaPods source,
-# asserts each pod resolved to exactly the release version (never the frozen trunk 5.6.0), and
-# builds an app and a notification service extension.
+# Installs the release through the CocoapodsExample app, whose Podfile is the customer shape (the
+# two source lines and exact pins), asserts all five Klaviyo pods resolved to exactly the release
+# version (never the frozen trunk 5.6.0), and builds the app with its notification service extension.
 #
 # Usage: scripts/pods-verify.sh <version> [--ref <git-ref>] [work-dir]
 #
@@ -73,62 +73,30 @@ else
 fi
 echo "::endgroup::"
 
-# --- 2. Minimal app project: an app target and a notification service extension target.
-echo "::group::Generate app and extension targets"
-mkdir -p App Ext
-cat > App/App.swift <<'EOF'
-import KlaviyoSwift
-import KlaviyoForms
-import KlaviyoLocation
-EOF
-cat > Ext/Ext.swift <<'EOF'
-import KlaviyoSwiftExtension
-EOF
-if ! command -v xcodegen >/dev/null 2>&1; then brew install xcodegen >/dev/null; fi
-cat > project.yml <<'EOF'
-name: PodsVerify
-options:
-  deploymentTarget: { iOS: "15.0" }
-targets:
-  App:
-    type: application
-    platform: iOS
-    sources: [App]
-    settings: { PRODUCT_BUNDLE_IDENTIFIER: com.klaviyo.podsverify, GENERATE_INFOPLIST_FILE: YES, CODE_SIGNING_ALLOWED: NO }
-  Ext:
-    type: app-extension
-    platform: iOS
-    sources: [Ext]
-    settings: { PRODUCT_BUNDLE_IDENTIFIER: com.klaviyo.podsverify.ext, GENERATE_INFOPLIST_FILE: YES, CODE_SIGNING_ALLOWED: NO }
-EOF
-xcodegen generate --quiet
-echo "::endgroup::"
-
-# --- 3. Podfile with the documented two source lines and exact pins. After publishing the first line
-#        points at the tag checkout; before publishing it is the public URL, served locally (see above).
-cat > Podfile <<EOF
-source '$SPECS_SOURCE'
-source 'https://cdn.cocoapods.org/'
-platform :ios, '15.0'
-use_frameworks!
-project 'PodsVerify.xcodeproj'
-target 'App' do
-  pod 'KlaviyoCore', '$VERSION'
-  pod 'KlaviyoSwift', '$VERSION'
-  pod 'KlaviyoForms', '$VERSION'
-  pod 'KlaviyoLocation', '$VERSION'
-end
-target 'Ext' do
-  pod 'KlaviyoSwiftExtension', '$VERSION'
-end
-EOF
+# --- 2. The customer-shape app: CocoapodsExample, taken from the same commit or tag as the specs.
+#        bump-version.sh rewrites its pins each release, so a stale example fails here too.
+EXAMPLE_SRC="specs-src/Examples/KlaviyoSwiftExamples/CocoapodsExample"
+test -f "$EXAMPLE_SRC/Podfile" || { echo "::error::$TAG has no $EXAMPLE_SRC/Podfile"; exit 1; }
+rm -rf app && cp -R "$EXAMPLE_SRC" app
+cd app
+stale=$(grep -E "^[[:space:]]*pod[[:space:]]+'Klaviyo[A-Za-z]*'" Podfile | grep -v "'$VERSION'" || true)
+if [ -n "$stale" ]; then
+  echo "::error::CocoapodsExample/Podfile is not pinned to $VERSION (bump-version.sh should have updated it):"
+  echo "$stale"
+  exit 1
+fi
+# After publishing, the first source line points at the tag checkout instead of the public URL.
+if [ "$SPECS_SOURCE" != "$PUBLIC_URL" ]; then
+  sed -i.bak "s#^source '$PUBLIC_URL'#source '$SPECS_SOURCE'#" Podfile && rm Podfile.bak
+fi
+rm -f Podfile.lock
 
 echo "::group::pod install"
 cat Podfile
 pod install --repo-update
 echo "::endgroup::"
 
-# --- 4. Assert every Klaviyo pod is exactly the release version. A silent fallback to the
+# --- 3. Assert every Klaviyo pod is exactly the release version. A silent fallback to the
 #        frozen trunk 5.6.0 would pass `pod install` and fail later, so check the lockfile.
 echo "::group::Check resolved versions"
 fail=0
@@ -144,20 +112,16 @@ done
 [ "$fail" = 0 ] || exit 1
 echo "::endgroup::"
 
-# --- 5. Build both targets.
+# --- 4. Build the app. The extension is embedded in it, so a missing .appex means it did not build.
 echo "::group::xcodebuild (iOS Simulator)"
 xcodebuild build \
-  -workspace PodsVerify.xcworkspace \
-  -scheme App \
-  -destination "generic/platform=iOS Simulator" \
-  -derivedDataPath "$WORK_DIR/DerivedData" \
-  CODE_SIGNING_ALLOWED=NO
-xcodebuild build \
-  -workspace PodsVerify.xcworkspace \
-  -scheme Ext \
+  -workspace CocoapodsExample.xcworkspace \
+  -scheme CocoapodsExample \
   -destination "generic/platform=iOS Simulator" \
   -derivedDataPath "$WORK_DIR/DerivedData" \
   CODE_SIGNING_ALLOWED=NO
 echo "::endgroup::"
+appex=$(find "$WORK_DIR/DerivedData/Build/Products" -name '*.appex' -path '*PlugIns*' | head -1)
+test -n "$appex" || { echo "::error::the notification service extension was not built or embedded"; exit 1; }
 
 echo "✅ klaviyo-swift-sdk $VERSION${REF:+ ($REF)} installed through the legacy CocoaPods source and built for iOS Simulator"
