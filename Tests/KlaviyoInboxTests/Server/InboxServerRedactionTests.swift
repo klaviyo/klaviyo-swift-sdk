@@ -76,5 +76,13 @@ struct InboxServerRedactionTests {
         _ = try await client.fetchPage(profileId: pid)
         #expect(seen == [.debug, .warning])
     }
+
+    @Test
+    func a404LogsOneErrorLine() async throws {
+        let logs = LogCapture()
+        let client = makeClient(transport: FakeTransport(status: 404), logs: logs)
+        _ = try await client.fetchPage(profileId: pid)
+        #expect(logs.lines == ["inbox fetch: rejected(404), check the API revision or route"])
+    }
 }
 #endif

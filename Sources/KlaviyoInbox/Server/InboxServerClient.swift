@@ -261,17 +261,18 @@ struct InboxServerClient {
     /// Logs the operation and the result case only: never a url, query, body, id, cursor or token.
     private func finish<Value>(_ operation: String, _ result: InboxServerResult<Value>) -> InboxServerResult<Value> {
         let level: InboxLogLevel
+        var hint = ""
         switch result {
         case .success, .notReady, .identityChanged: level = .debug
         case .unavailable: level = .warning
         case let .rejected(code, _):
             level = .error
             if code == 404 {
-                log(.error, "inbox \(operation): 404, check the API revision or route")
+                hint = ", check the API revision or route"
             }
         case .protocolFailure: level = .error
         }
-        log(level, "inbox \(operation): \(result)")
+        log(level, "inbox \(operation): \(result)\(hint)")
         return result
     }
 
