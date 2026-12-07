@@ -2,6 +2,10 @@
 #
 # prepare: shared release-preflight.yml (klaviyo-react-native-sdk): branch, tag, version and CI
 #          checks, then finds or creates the draft GitHub release and posts the pending Slack message.
+# pods-verify: before the approval is requested, installs every Klaviyo pod from the Specs/ tree of the
+#          commit being released and builds an app and an extension (scripts/pods-verify.sh --ref). The
+#          commit has no tag yet, so a local repository stands in for it. Nothing is pushed. A failure
+#          here stops the release before anything is published. Runs on dry runs too.
 # publish: after approval, publishes the draft (creating the tag) and dispatches the downstream
 #          workflows at the tag. Releases published with GITHUB_TOKEN don't fire `release: published`
 #          or tag-push triggers, so downstream workflows are started with workflow_dispatch.
@@ -76,9 +80,49 @@ jobs:
       slack-icon-emoji: ':merlin-orb-swift:'
       approval-instructions: Review the draft release notes, then approve the `publish` job on this run.
 
+  pods-verify:
+    name: Verify CocoaPods install
+    needs: prepare
+    runs-on: macos-15
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      SLACK_TS: ${{ needs.prepare.outputs.slack_ts }}
+      SHA: ${{ needs.prepare.outputs.sha }}
+      SHORT_SHA: ${{ needs.prepare.outputs.short_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/pods-verify.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Select Xcode 16.4
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app
+
+      - name: Install the release commit through the Specs/ source and build
+        run: ./scripts/pods-verify.sh "$VERSION" --ref "$SHA" "$RUNNER_TEMP/pods-verify"
+
+      - name: Notify Slack - failure
+        if: ${{ failure() && !inputs.dry_run }}
+        continue-on-error: true
+        uses: klaviyo/klaviyo-react-native-sdk/.github/shared/notify-slack@master
+        with:
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          ts: ${{ env.SLACK_TS }}
+          status: failure
+          title: Swift SDK `${{ inputs.version }}` release stopped, CocoaPods verify failed
+          body: The Specs/ tree at this commit does not install and build through the documented source lines. Nothing was published.
+          fields: |
+            Version: `${{ inputs.version }}`
+            Commit: `${{ env.SHORT_SHA }}`
+            Triggered by: `${{ env.TRIGGERED_BY }}`
+          links: Commit|${{ github.server_url }}/${{ github.repository }}/commit/${{ env.SHA }}
+
   publish:
     name: Publish release
-    needs: prepare
+    needs: [prepare, pods-verify]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: release
