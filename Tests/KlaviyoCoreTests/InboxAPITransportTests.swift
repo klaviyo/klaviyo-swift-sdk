@@ -4,282 +4,234 @@
 //
 
 @testable import KlaviyoCore
-import XCTest
+import Foundation
 
-@MainActor
-final class InboxAPITransportTests: XCTestCase {
-    private let token = "secret.jwt.token"
-    private var captured: URLRequest?
+#if canImport(Testing)
+import Testing
 
-    override func setUp() {
-        super.setUp()
-        environment = KlaviyoEnvironment.test()
-        captured = nil
-    }
+/// Records the last request and replies with a fixed response. Every test passes its own session and
+/// base URL, so no suite touches the global `environment`.
+private final class StubSession: @unchecked Sendable {
+    private let lock = NSLock()
+    private var request: URLRequest?
+    var reply: (URLRequest) throws -> (Data, URLResponse)
 
-    private func stub(status: Int = 200, body: String = "{}", headers: [String: String] = [:]) {
-        environment.networkSession = { [unowned self] in
-            NetworkSession.test(data: { request in
-                self.captured = request
-                let response = HTTPURLResponse(
-                    url: request.url!, statusCode: status, httpVersion: nil, headerFields: headers
-                )!
-                return (Data(body.utf8), response)
-            })
+    init(status: Int = 200, body: String = "{}", headers: [String: String] = [:]) {
+        reply = { request in
+            let response = HTTPURLResponse(
+                url: request.url!, statusCode: status, httpVersion: nil, headerFields: headers
+            )!
+            return (Data(body.utf8), response)
         }
     }
 
-    func testGetSendsRequiredHeadersAndNoBody() async throws {
-        stub()
-        _ = try await InboxAPITransport.get(
-            path: "/api/inbox-messages",
-            percentEncodedQuery: "profile_id=p1&platform=ios",
-            token: token
-        )
-        let request = try XCTUnwrap(captured)
-        XCTAssertEqual(request.httpMethod, "GET")
-        XCTAssertEqual(request.url?.absoluteString, "https://\(environment.apiURL().host ?? "")/api/inbox-messages?profile_id=p1&platform=ios")
-        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer secret.jwt.token")
-        XCTAssertEqual(request.value(forHTTPHeaderField: "revision"), "2027-01-15.pre")
-        XCTAssertEqual(request.value(forHTTPHeaderField: "x-klaviyo-api-test"), "true")
-        XCTAssertEqual(request.value(forHTTPHeaderField: "accept"), "application/vnd.api+json")
-        XCTAssertNil(request.httpBody)
+    init(throwing error: Error) {
+        reply = { _ in throw error }
     }
 
-    func testPostSetsJSONAPIContentType() async throws {
-        stub()
+    var captured: URLRequest? {
+        lock.lock(); defer { lock.unlock() }
+        return request
+    }
+
+    var session: NetworkSession {
+        NetworkSession(data: { [self] request in
+            lock.lock(); self.request = request; lock.unlock()
+            return try reply(request)
+        })
+    }
+}
+
+private let token = "test-token"
+private let baseURL = URLComponents(string: "https://a.klaviyo.com")!
+
+private func get(
+    _ stub: StubSession,
+    path: String = "/api/inbox-messages",
+    query: String? = nil,
+    base: URLComponents = baseURL
+) async throws -> InboxAPIResponse {
+    try await InboxAPITransport.get(
+        path: path, percentEncodedQuery: query, token: token, session: stub.session, baseURL: base
+    )
+}
+
+struct InboxAPITransportTests {
+    // MARK: - Request shape
+
+    @Test
+    func getSendsRequiredHeadersAndNoBody() async throws {
+        let stub = StubSession()
+        _ = try await get(stub, query: "profile_id=p1&platform=ios")
+        let request = try #require(stub.captured)
+        #expect(request.httpMethod == "GET")
+        #expect(request.url?.absoluteString == "https://a.klaviyo.com/api/inbox-messages?profile_id=p1&platform=ios")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer test-token")
+        #expect(request.value(forHTTPHeaderField: "revision") == "2027-01-15.pre")
+        #expect(request.value(forHTTPHeaderField: "x-klaviyo-api-test") == "true")
+        #expect(request.value(forHTTPHeaderField: "accept") == "application/vnd.api+json")
+        #expect(request.value(forHTTPHeaderField: "content-type") == nil)
+        #expect(request.httpBody == nil)
+    }
+
+    @Test
+    func postSetsJSONAPIContentType() async throws {
+        let stub = StubSession()
         _ = try await InboxAPITransport.post(
-            path: "/api/inbox-message-state-changes", body: Data("{}".utf8), token: token
+            path: "/api/inbox-message-state-changes", body: Data("{}".utf8), token: token,
+            session: stub.session, baseURL: baseURL
         )
-        let request = try XCTUnwrap(captured)
-        XCTAssertEqual(request.httpMethod, "POST")
-        XCTAssertEqual(request.value(forHTTPHeaderField: "content-type"), "application/vnd.api+json")
-        XCTAssertEqual(request.httpBody, Data("{}".utf8))
+        let request = try #require(stub.captured)
+        #expect(request.httpMethod == "POST")
+        #expect(request.value(forHTTPHeaderField: "content-type") == "application/vnd.api+json")
+        #expect(request.httpBody == Data("{}".utf8))
     }
 
-    func testBypassesCacheAndCookies() async throws {
-        stub()
-        _ = try await InboxAPITransport.get(path: "/api/inbox-messages", percentEncodedQuery: nil, token: token)
-        let request = try XCTUnwrap(captured)
-        XCTAssertEqual(request.cachePolicy, .reloadIgnoringLocalCacheData)
-        XCTAssertFalse(request.httpShouldHandleCookies)
-        XCTAssertEqual(request.timeoutInterval, InboxAPITransport.timeout)
+    @Test
+    func bypassesCacheAndCookies() async throws {
+        let stub = StubSession()
+        _ = try await get(stub)
+        let request = try #require(stub.captured)
+        #expect(request.cachePolicy == .reloadIgnoringLocalCacheData)
+        #expect(!request.httpShouldHandleCookies)
+        #expect(request.timeoutInterval == InboxAPITransport.timeout)
     }
 
-    func testCursorPercentEncodingIsPassedThroughUntouched() async throws {
-        stub()
-        let cursor = "ab%2Bc%3D%3D"
-        _ = try await InboxAPITransport.get(
-            path: "/api/inbox-messages",
-            percentEncodedQuery: "profile_id=p1&page%5Bcursor%5D=\(cursor)",
-            token: token
-        )
-        let url = try XCTUnwrap(captured?.url?.absoluteString)
-        XCTAssertTrue(url.hasSuffix("page%5Bcursor%5D=ab%2Bc%3D%3D"), url)
+    // MARK: - Query
+
+    @Test
+    func cursorPercentEncodingIsPassedThroughUntouched() async throws {
+        let stub = StubSession()
+        _ = try await get(stub, query: "profile_id=p1&page%5Bcursor%5D=ab%2Bc%3D%3D")
+        let url = try #require(stub.captured?.url?.absoluteString)
+        #expect(url.hasSuffix("page%5Bcursor%5D=ab%2Bc%3D%3D"), "\(url)")
     }
 
-    func testInvalidQueryThrowsInsteadOfTrapping() async {
-        stub()
-        for query in ["page%5Bcursor%5D=a b", "a=%zz", "a=100%", "a=%2", "a=\u{FC}", "a=\n", "a=#frag"] {
-            do {
-                _ = try await InboxAPITransport.get(path: "/p", percentEncodedQuery: query, token: token)
-                XCTFail("expected throw for \(query.debugDescription)")
-            } catch {
-                XCTAssertEqual(error as? InboxAPITransportError, .invalidURL, query.debugDescription)
-            }
+    @Test(arguments: ["page%5Bcursor%5D=a b", "a=%zz", "a=100%", "a=%2", "a=\u{FC}", "a=\n", "a=#frag"])
+    func invalidQueryThrowsInsteadOfTrapping(query: String) async {
+        let stub = StubSession()
+        await #expect(throws: InboxAPITransportError.invalidURL) {
+            try await get(stub, path: "/p", query: query)
         }
-        XCTAssertNil(captured)
+        #expect(stub.captured == nil)
     }
 
-    func testValidEncodedQueriesAreAccepted() {
-        for query in ["a=b", "page%5Bcursor%5D=ab%2Bc%3D%3D", "a=%2f%2F", "x=1&y=2", "a=b+c"] {
-            XCTAssertTrue(InboxAPITransport.isValidPercentEncodedQuery(query), query)
-        }
+    @Test(arguments: ["a=b", "page%5Bcursor%5D=ab%2Bc%3D%3D", "a=%2f%2F", "x=1&y=2", "a=b+c"])
+    func validEncodedQueriesAreAccepted(query: String) {
+        #expect(InboxAPITransport.isValidPercentEncodedQuery(query))
     }
 
-    func testPathWithoutLeadingSlashThrows() async {
-        stub()
-        do {
-            _ = try await InboxAPITransport.get(path: "api/inbox-messages", percentEncodedQuery: nil, token: token)
-            XCTFail("expected throw")
-        } catch {
-            XCTAssertEqual(error as? InboxAPITransportError, .invalidURL)
+    @Test
+    func pathWithoutLeadingSlashThrows() async {
+        await #expect(throws: InboxAPITransportError.invalidURL) {
+            try await get(StubSession(), path: "api/inbox-messages")
         }
     }
 
-    func testEmptyQueryAddsNoQuestionMark() async throws {
-        stub()
-        _ = try await InboxAPITransport.get(path: "/p", percentEncodedQuery: "", token: token)
-        XCTAssertFalse(try XCTUnwrap(captured?.url?.absoluteString).contains("?"))
+    @Test
+    func emptyQueryAddsNoQuestionMark() async throws {
+        let stub = StubSession()
+        _ = try await get(stub, path: "/p", query: "")
+        let url = try #require(stub.captured?.url?.absoluteString)
+        #expect(!url.contains("?"))
     }
 
-    func testEncodeQueryValueEscapesReservedCharacters() {
-        XCTAssertEqual(InboxAPITransport.encodeQueryValue("a+b c&d=e/f"), "a%2Bb%20c%26d%3De%2Ff")
-        XCTAssertEqual(InboxAPITransport.encodeQueryValue("Az09-._~"), "Az09-._~")
+    @Test
+    func encodeQueryValueEscapesReservedCharacters() {
+        #expect(InboxAPITransport.encodeQueryValue("a+b c&d=e/f") == "a%2Bb%20c%26d%3De%2Ff")
+        #expect(InboxAPITransport.encodeQueryValue("Az09-._~") == "Az09-._~")
     }
 
-    func testResponseExposesStatusBodyAndLowercasedHeaders() async throws {
-        stub(status: 429, body: "slow down", headers: ["Retry-After": "7"])
-        let response = try await InboxAPITransport.get(
-            path: "/api/inbox-messages", percentEncodedQuery: nil, token: token
-        )
-        XCTAssertEqual(response.statusCode, 429)
-        XCTAssertEqual(String(data: response.body, encoding: .utf8), "slow down")
-        XCTAssertEqual(response.headers["retry-after"], "7")
-    }
-
-    func testNon2xxIsReturnedNotThrown() async throws {
-        for status in [301, 400, 401, 403, 404, 500, 503] {
-            stub(status: status)
-            let response = try await InboxAPITransport.get(path: "/p", percentEncodedQuery: nil, token: token)
-            XCTAssertEqual(response.statusCode, status)
+    @Test
+    func refusesPlainHTTPBaseURL() async throws {
+        let stub = StubSession()
+        await #expect(throws: InboxAPITransportError.insecureBaseURL) {
+            try await get(stub, base: #require(URLComponents(string: "http://a.klaviyo.com")))
         }
+        #expect(stub.captured == nil)
     }
 
-    func testResponseDescriptionOmitsBodyAndHeaders() {
+    // MARK: - Response
+
+    @Test
+    func responseExposesStatusBodyAndLowercasedHeaders() async throws {
+        let response = try await get(StubSession(status: 429, body: "slow down", headers: ["Retry-After": "7"]))
+        #expect(response.statusCode == 429)
+        #expect(String(data: response.body, encoding: .utf8) == "slow down")
+        #expect(response.headers["retry-after"] == "7")
+    }
+
+    @Test(arguments: [301, 400, 401, 403, 404, 500, 503])
+    func non2xxIsReturnedNotThrown(status: Int) async throws {
+        let response = try await get(StubSession(status: status), path: "/p")
+        #expect(response.statusCode == status)
+    }
+
+    @Test
+    func responseDescriptionOmitsBodyAndHeaders() {
         let response = InboxAPIResponse(
             statusCode: 200, body: Data("profile-123 secret content".utf8), headers: ["x": "y"]
         )
         for text in [response.description, response.debugDescription, "\(response)", String(reflecting: response)] {
-            XCTAssertFalse(text.contains("profile-123"), text)
-            XCTAssertFalse(text.contains("secret"), text)
+            #expect(!text.contains("profile-123"), "\(text)")
+            #expect(!text.contains("secret"), "\(text)")
         }
     }
 
-    func testTransportErrorsCarryNoRequestDetail() async {
-        environment.networkSession = { NetworkSession.test(data: { _ in throw URLError(.notConnectedToInternet) }) }
+    // MARK: - Errors
+
+    @Test
+    func offlineErrorCarriesNoRequestDetail() async {
         do {
-            _ = try await InboxAPITransport.get(path: "/p", percentEncodedQuery: "profile_id=p1", token: token)
-            XCTFail("expected throw")
+            let offline = StubSession(throwing: URLError(.notConnectedToInternet))
+            _ = try await get(offline, path: "/p", query: "profile_id=p1")
+            Issue.record("expected throw")
         } catch {
-            XCTAssertEqual(error as? InboxAPITransportError, .offline)
-            XCTAssertFalse("\(error)".contains(token))
+            #expect(error as? InboxAPITransportError == .offline)
+            #expect(!"\(error)".contains(token))
         }
     }
 
-    func testOtherURLErrorMapsToNetwork() async {
-        environment.networkSession = { NetworkSession.test(data: { _ in throw URLError(.timedOut) }) }
-        do {
-            _ = try await InboxAPITransport.get(path: "/p", percentEncodedQuery: nil, token: token)
-            XCTFail("expected throw")
-        } catch {
-            XCTAssertEqual(error as? InboxAPITransportError, .network(.timedOut))
+    @Test
+    func otherURLErrorMapsToNetwork() async {
+        await #expect(throws: InboxAPITransportError.network(.timedOut)) {
+            try await get(StubSession(throwing: URLError(.timedOut)), path: "/p")
         }
     }
 
-    func testCancelledURLErrorBecomesCancellationError() async {
-        environment.networkSession = { NetworkSession.test(data: { _ in throw URLError(.cancelled) }) }
-        do {
-            _ = try await InboxAPITransport.get(path: "/p", percentEncodedQuery: nil, token: token)
-            XCTFail("expected throw")
-        } catch {
-            XCTAssertTrue(error is CancellationError)
+    @Test
+    func cancelledURLErrorBecomesCancellationError() async {
+        await #expect(throws: CancellationError.self) {
+            try await get(StubSession(throwing: URLError(.cancelled)), path: "/p")
         }
     }
 
-    func testNonHTTPResponseThrows() async {
-        environment.networkSession = {
-            NetworkSession.test(data: { request in
-                (Data(), URLResponse(url: request.url!, mimeType: nil, expectedContentLength: 0, textEncodingName: nil))
-            })
+    @Test
+    func nonHTTPResponseThrows() async {
+        let stub = StubSession()
+        stub.reply = { request in
+            (Data(), URLResponse(url: request.url!, mimeType: nil, expectedContentLength: 0, textEncodingName: nil))
         }
-        do {
-            _ = try await InboxAPITransport.get(path: "/p", percentEncodedQuery: nil, token: token)
-            XCTFail("expected throw")
-        } catch {
-            XCTAssertEqual(error as? InboxAPITransportError, .notHTTPResponse)
+        await #expect(throws: InboxAPITransportError.notHTTPResponse) {
+            try await get(stub, path: "/p")
         }
     }
 
-    func testRefusesPlainHTTPBaseURL() async {
-        stub()
-        environment.apiURL = {
-            var components = URLComponents()
-            components.scheme = "http"
-            components.host = "a.klaviyo.com"
-            return components
-        }
-        do {
-            _ = try await InboxAPITransport.get(path: "/p", percentEncodedQuery: nil, token: token)
-            XCTFail("expected throw")
-        } catch {
-            XCTAssertEqual(error as? InboxAPITransportError, .insecureBaseURL)
-            XCTAssertNil(captured)
-        }
+    // MARK: - Inbox session
+
+    @Test
+    func inboxSessionHasNoCacheAndNoDefaultContentType() {
+        let configuration = createInboxSession(protocolClasses: []).configuration
+        #expect(configuration.urlCache == nil)
+        #expect(configuration.httpAdditionalHeaders?["content-type"] == nil)
+        #expect(configuration.httpAdditionalHeaders?["X-Klaviyo-Mobile"] as? String == "1")
     }
 
-    func testDoesNotTouchKlaviyoAPIRequestHandler() async throws {
-        stub()
-        var handlerCalls = 0
-        let previous = KlaviyoAPI.requestHandler
-        KlaviyoAPI.requestHandler = { _, _, _ in handlerCalls += 1 }
-        defer { KlaviyoAPI.requestHandler = previous }
-        _ = try await InboxAPITransport.get(path: "/p", percentEncodedQuery: nil, token: token)
-        XCTAssertEqual(handlerCalls, 0)
+    @Test
+    func sdkSessionIsUnchanged() {
+        let session = createEmphemeralSession(protocolClasses: [])
+        #expect(session.delegate == nil)
+        #expect(session.configuration.httpAdditionalHeaders?["content-type"] as? String == "application/json")
     }
 }
-
-// MARK: - Redirect guard (real URLSession, mocked protocol)
-
-/// Answers the first request with a cross-host 302, then records any follow-up.
-class RedirectingURLProtocol: URLProtocol {
-    nonisolated(unsafe) static var followedRequests = [URLRequest]()
-
-    override class func canInit(with _: URLRequest) -> Bool {
-        true
-    }
-
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
-        request
-    }
-
-    override func startLoading() {
-        guard let url = request.url else { return }
-        if url.host == "a.klaviyo.com" {
-            let target = URL(string: "https://elsewhere.example.com/landing?profile_id=p1")!
-            let response = HTTPURLResponse(
-                url: url, statusCode: 302, httpVersion: nil, headerFields: ["Location": target.absoluteString]
-            )!
-            client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: target), redirectResponse: response)
-            // A real loader also delivers the 3xx itself when the delegate declines the redirect.
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: Data())
-            client?.urlProtocolDidFinishLoading(self)
-        } else {
-            Self.followedRequests.append(request)
-            let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: Data("landed".utf8))
-            client?.urlProtocolDidFinishLoading(self)
-        }
-    }
-
-    override func stopLoading() {}
-}
-
-@MainActor
-final class AuthenticatedRedirectGuardTests: XCTestCase {
-    override func setUp() {
-        super.setUp()
-        // createEmphemeralSession reads the lazy `NetworkSession.defaultUserAgent` static from `environment`.
-        environment = KlaviyoEnvironment.test()
-        RedirectingURLProtocol.followedRequests = []
-    }
-
-    func testAuthenticatedRequestSurfacesRedirectAndDoesNotFollowIt() async throws {
-        let session = createEmphemeralSession(protocolClasses: [RedirectingURLProtocol.self])
-        var request = try URLRequest(url: XCTUnwrap(URL(string: "https://a.klaviyo.com/api/inbox-messages?profile_id=p1")))
-        request.setValue("Bearer t", forHTTPHeaderField: "Authorization")
-        let (_, response) = try await session.data(for: request)
-        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 302)
-        XCTAssertTrue(RedirectingURLProtocol.followedRequests.isEmpty)
-    }
-
-    func testUnauthenticatedRequestStillFollowsRedirects() async throws {
-        let session = createEmphemeralSession(protocolClasses: [RedirectingURLProtocol.self])
-        let request = try URLRequest(url: XCTUnwrap(URL(string: "https://a.klaviyo.com/client/profiles")))
-        let (_, response) = try await session.data(for: request)
-        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
-        XCTAssertEqual(RedirectingURLProtocol.followedRequests.count, 1)
-    }
-}
+#endif

@@ -8,6 +8,11 @@
 import Foundation
 
 public func createEmphemeralSession(protocolClasses: [AnyClass] = URLProtocolOverrides.protocolClasses) -> URLSession {
+    URLSession(configuration: ephemeralConfiguration(protocolClasses: protocolClasses))
+}
+
+/// The SDK's ephemeral configuration: shared headers and protocol classes.
+func ephemeralConfiguration(protocolClasses: [AnyClass]) -> URLSessionConfiguration {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.httpAdditionalHeaders = [
         "Accept-Encoding": NetworkSession.acceptedEncodings,
@@ -17,7 +22,7 @@ public func createEmphemeralSession(protocolClasses: [AnyClass] = URLProtocolOve
         "X-Klaviyo-Mobile": NetworkSession.mobileHeader
     ]
     configuration.protocolClasses = protocolClasses
-    return URLSession(configuration: configuration, delegate: AuthenticatedRedirectGuard(), delegateQueue: nil)
+    return configuration
 }
 
 public struct NetworkSession {
@@ -52,7 +57,7 @@ public struct NetworkSession {
 
     public static var defaultUserAgent: String = defaultUserAgent(bundle: .main)
 
-    internal static func defaultUserAgent(bundle: Bundle) -> String {
+    static func defaultUserAgent(bundle: Bundle) -> String {
         let appContext = environment.appContextInfo()
         let klaivyoSDKVersion = "klaviyo-\(environment.sdkName())/\(environment.sdkVersion())"
         var userAgent = "\(appContext.executable)/\(appContext.appVersion) (\(appContext.bundleId); build:\(appContext.appBuild); \(appContext.osVersionName)) \(klaivyoSDKVersion)"
@@ -80,7 +85,9 @@ public struct NetworkSession {
                     }
                 }
                 box.set(task)
-                if Task.isCancelled { task.cancel() }
+                if Task.isCancelled {
+                    task.cancel()
+                }
                 task.resume()
             }
         } onCancel: {
@@ -98,7 +105,9 @@ public struct NetworkSession {
             self.task = task
             let wasCancelled = cancelled
             lock.unlock()
-            if wasCancelled { task.cancel() }
+            if wasCancelled {
+                task.cancel()
+            }
         }
 
         func cancel() {
@@ -110,11 +119,20 @@ public struct NetworkSession {
         }
     }
 
+    /// Sends through `session`, using `dataTaskFallback` before iOS 15.
+    static func live(_ session: URLSession) -> NetworkSession {
+        NetworkSession(data: { request in
+            if #available(iOS 15, *) {
+                return try await session.data(for: request)
+            }
+            return try await dataTaskFallback(session: session, request: request)
+        })
+    }
+
     public static let production = { () -> NetworkSession in
         let session = createEmphemeralSession()
 
         return NetworkSession(data: { request async throws -> (Data, URLResponse) in
-
             session.configuration.protocolClasses = URLProtocolOverrides.protocolClasses
             if #available(iOS 15, *) {
                 return try await session.data(for: request)
