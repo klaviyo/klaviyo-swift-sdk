@@ -1,15 +1,17 @@
+# Releases after 5.6.0 are served from this repository's Specs/ folder (see Specs/README.md), so both sources
+# are needed. Trunk still serves 5.6.0 and earlier.
+source 'https://github.com/klaviyo/klaviyo-swift-sdk.git'
+source 'https://cdn.cocoapods.org/'
+
 platform :ios, '13.0'
 use_frameworks!
 
-sdk_path = '../../..'
-
 target 'CocoapodsExample' do
-  pod 'KlaviyoCore', :path => sdk_path
-  pod 'KlaviyoSwift', :path => sdk_path
-  pod 'KlaviyoForms', :path => sdk_path
-  pod 'KlaviyoLocation', :path => sdk_path
+  pod 'KlaviyoSwift', '5.7.0'
+  pod 'KlaviyoForms', '5.7.0'
+  pod 'KlaviyoLocation', '5.7.0'
 end
 
 target 'NotificationServiceExtension' do
-  pod 'KlaviyoSwiftExtension', :path => sdk_path
+  pod 'KlaviyoSwiftExtension', '5.7.0'
 end
