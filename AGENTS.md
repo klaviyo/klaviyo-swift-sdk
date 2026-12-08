@@ -25,6 +25,10 @@ xcodebuild build -scheme klaviyo-swift-sdk-Package -destination "platform=iOS Si
 xcodebuild build -scheme KlaviyoSwift -destination "platform=iOS Simulator,name=iPhone 17 Pro"
 ```
 
+### Running the Example Apps
+
+To change SDK code and see it in an app, run `Examples/KlaviyoSwiftExamples/SPMExample`, which references this checkout as a local package. `CocoapodsExample` installs a published release from the `Specs/` source, so edits here do not reach it. See `Examples/KlaviyoSwiftExamples/README.md`.
+
 ### Test Commands
 
 ```bash
