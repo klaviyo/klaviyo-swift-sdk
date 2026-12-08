@@ -56,7 +56,7 @@ jobs:
     secrets: inherit
     with:
       bump: ${{ inputs.bump || 'minor' }}
-      steps: ${{ github.event_name != 'workflow_dispatch' && 1 || inputs.steps }}
+      steps: ${{ github.event_name != 'workflow_dispatch' && 1 || fromJSON(inputs.steps) }}
       version: ${{ inputs.version }}
       base: ${{ inputs.base || 'master' }}
       triggered_by: ${{ inputs.triggered_by }}
