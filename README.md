@@ -952,6 +952,19 @@ let config = InAppFormsConfig(sessionTimeoutDuration: 1800)
 KlaviyoSDK().registerForInAppForms(configuration: config)
 ```
 
+#### Loading timeout and recent events
+
+`loadTimeout` sets a positive, finite budget in seconds from preloading the page through the JavaScript handshake, after the initial best-effort JWT wait. Omitting it or passing an invalid value preserves the existing SDK network timeout (10 seconds by default). This is separate from session expiration.
+
+`eventReplayWindow` selects recent analytics history after the handshake. It defaults to 10 seconds and is bounded to 0–30 seconds; 0 disables history while keeping live observation. History retains at most 10 events, with original IDs, timestamps, and arrival order. Changing the API key, resetting the profile, or replacing an identified profile clears incompatible history. Anonymous-to-identified continuity and compatible profile enrichment keep history.
+
+```swift
+let config = InAppFormsConfig(loadTimeout: 15, eventReplayWindow: 10)
+KlaviyoSDK().registerForInAppForms(configuration: config)
+```
+
+Each attempt captures its accepted configuration before waiting for the JWT. Repeated registration updates configuration for future loads without restarting the active load. The active attempt keeps its captured timeout and replay window.
+
 ### Unregistering from In-App Forms
 
 If at any point you need to prevent the SDK from displaying In-App Forms, e.g. when the user logs out, you may call:
