@@ -34,7 +34,7 @@ jobs:
             runner: macos-26
             ios_runtime: 'iOS 26'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Select Xcode ${{ matrix.xcode }}
         run: sudo xcode-select -s /Applications/Xcode_${{ matrix.xcode }}.app
       - name: Environment Variables
