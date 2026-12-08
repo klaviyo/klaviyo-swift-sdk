@@ -2,7 +2,7 @@
 //  InboxAPITransport.swift
 //  KlaviyoCore
 //
-//  Authenticated transport for the Mobile Inbox API (MAGE-1701).
+//  Authenticated transport for the Mobile Inbox API.
 //
 
 import Foundation
@@ -62,7 +62,7 @@ package enum InboxAPITransport {
     package static let timeout: TimeInterval = 30
 
     // Note: a 3xx is returned as a normal response (redirects are declined, see
-    // `AuthenticatedRedirectGuard`). Mapping it to an edge-block result is the caller's job.
+    // `InboxRedirectGuard`). Mapping it to an edge-block result is the caller's job.
     // `path` is logged publicly, so callers must pass a static route, never an id.
 
     /// Characters left unescaped in a query value (RFC 3986 unreserved).
@@ -102,20 +102,33 @@ package enum InboxAPITransport {
     }
 
     /// - Parameter percentEncodedQuery: the full query string, already encoded, without a leading `?`.
+    /// The inbox's own session. See `createInboxSession`.
+    package static let liveSession = NetworkSession.live(createInboxSession())
+
     package static func get(
         path: String,
         percentEncodedQuery: String?,
-        token: String
+        token: String,
+        session: NetworkSession = liveSession,
+        baseURL: URLComponents = environment.apiURL()
     ) async throws -> InboxAPIResponse {
-        try await send(method: .get, path: path, percentEncodedQuery: percentEncodedQuery, body: nil, token: token)
+        let url = try makeURL(baseURL: baseURL, path: path, percentEncodedQuery: percentEncodedQuery)
+        return try await send(method: .get, url: url, body: nil, token: token, session: session)
     }
 
-    package static func post(path: String, body: Data, token: String) async throws -> InboxAPIResponse {
-        try await send(method: .post, path: path, percentEncodedQuery: nil, body: body, token: token)
+    package static func post(
+        path: String,
+        body: Data,
+        token: String,
+        session: NetworkSession = liveSession,
+        baseURL: URLComponents = environment.apiURL()
+    ) async throws -> InboxAPIResponse {
+        let url = try makeURL(baseURL: baseURL, path: path, percentEncodedQuery: nil)
+        return try await send(method: .post, url: url, body: body, token: token, session: session)
     }
 
-    private static func makeURL(path: String, percentEncodedQuery: String?) throws -> URL {
-        var components = environment.apiURL()
+    private static func makeURL(baseURL: URLComponents, path: String, percentEncodedQuery: String?) throws -> URL {
+        var components = baseURL
         guard components.scheme == "https" else { throw InboxAPITransportError.insecureBaseURL }
         // Both setters below trap on bad input, and the query can carry server-supplied cursor bytes.
         guard path.hasPrefix("/") else { throw InboxAPITransportError.invalidURL }
@@ -131,19 +144,17 @@ package enum InboxAPITransport {
 
     private static func send(
         method: HTTPMethod,
-        path: String,
-        percentEncodedQuery: String?,
+        url: URL,
         body: Data?,
-        token: String
+        token: String,
+        session: NetworkSession
     ) async throws -> InboxAPIResponse {
-        let url = try makeURL(path: path, percentEncodedQuery: percentEncodedQuery)
-
         var request = URLRequest(url: url)
         request.httpMethod = method.rawValue
         request.timeoutInterval = timeout
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.httpShouldHandleCookies = false
-        // Per-request values override the session defaults (content-type and accept are json there).
+        // Per-request values override the session defaults (accept is json there).
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue(revision, forHTTPHeaderField: "revision")
         request.setValue(mediaType, forHTTPHeaderField: "accept")
@@ -159,7 +170,7 @@ package enum InboxAPITransport {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await environment.networkSession().data(request)
+            (data, response) = try await session.data(request)
         } catch let error as URLError {
             // A cancelled task must stay cancelled, not become a retryable failure.
             if error.code == .cancelled {
@@ -176,28 +187,37 @@ package enum InboxAPITransport {
             }
         }
         if #available(iOS 14.0, *) {
-            Logger.networking.debug("inbox \(method.rawValue, privacy: .public) \(path, privacy: .public) -> \(http.statusCode, privacy: .public)")
+            Logger.networking.debug("inbox \(method.rawValue, privacy: .public) \(url.path, privacy: .public) -> \(http.statusCode, privacy: .public)")
         }
         return InboxAPIResponse(statusCode: http.statusCode, body: data, headers: headers)
     }
 }
 
-/// Session delegate that declines redirects on authenticated requests.
+/// A session for inbox calls only, so its settings never touch other SDK traffic. It differs from
+/// the SDK session in three ways:
+/// - No URL cache, so an authenticated response is never stored.
+/// - No session-wide `content-type`. A GET has no body, and the transport sets it on a POST.
+/// - Redirects are declined (see `InboxRedirectGuard`).
+func createInboxSession(protocolClasses: [AnyClass] = URLProtocolOverrides.protocolClasses) -> URLSession {
+    let configuration = ephemeralConfiguration(protocolClasses: protocolClasses)
+    configuration.urlCache = nil
+    configuration.httpAdditionalHeaders?.removeValue(forKey: "content-type")
+    return URLSession(configuration: configuration, delegate: InboxRedirectGuard(), delegateQueue: nil)
+}
+
+/// Declines every redirect on the inbox session.
 ///
 /// URLSession follows redirects by default. It strips `Authorization` but forwards every other
 /// header and the query string, so an edge redirect would leak `profile_id` to another host and
-/// hide the block behind a 200. Declining surfaces the 3xx as a normal response. Requests with
-/// no `Authorization` header keep the default behavior, so existing SDK traffic is unchanged.
-final class AuthenticatedRedirectGuard: NSObject, URLSessionTaskDelegate {
+/// hide the block behind a 200. Declining surfaces the 3xx as a normal response.
+final class InboxRedirectGuard: NSObject, URLSessionTaskDelegate {
     func urlSession(
         _: URLSession,
-        task: URLSessionTask,
+        task _: URLSessionTask,
         willPerformHTTPRedirection _: HTTPURLResponse,
-        newRequest request: URLRequest,
+        newRequest _: URLRequest,
         completionHandler: @escaping (URLRequest?) -> Void
     ) {
-        // `value(forHTTPHeaderField:)` is case-insensitive.
-        let authenticated = task.originalRequest?.value(forHTTPHeaderField: "Authorization") != nil
-        completionHandler(authenticated ? nil : request)
+        completionHandler(nil)
     }
 }
