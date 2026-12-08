@@ -2,9 +2,9 @@
 //  InboxServerClient.swift
 //  KlaviyoInbox
 //
-//  Fetch and update calls for the Mobile Inbox API (MAGE-1701). Internal: nothing calls it yet.
+//  Fetch and update calls for the Mobile Inbox API. Internal: nothing calls it yet.
 //
-//  Out of scope here, owned by the sync ticket (MAGE-1733): merging pages into the store, the outbox,
+//  Out of scope here, owned by the sync layer: merging pages into the store, the outbox,
 //  backoff and retry policy, page ceilings, and cancelling on identity change. A 2xx POST is a receipt
 //  only. The server may drop the change silently (for example when a company gate is off), so the next
 //  fetch is the check.
@@ -150,9 +150,7 @@ struct InboxServerClient {
 
             if response.statusCode == 401, attempt == 0 {
                 attempt += 1
-                if await tokens.isCurrent(token) {
-                    await tokens.replaceRejected()
-                }
+                await tokens.replaceIfCurrent(token, generation: snapshot)
                 try Task.checkCancellation()
                 continue
             }
@@ -174,6 +172,8 @@ struct InboxServerClient {
             }
             return .success(issued.token)
         } catch let failure as InboxTokenFailure {
+            // A provider change also bumps the generation, so check it before reading the failure.
+            guard tokens.currentGeneration == snapshot else { return .failure(.identityChanged) }
             switch failure {
             case .notReady: return .failure(.notReady)
             case .unavailable: return .failure(.unavailable(.token, retryAfter: nil))

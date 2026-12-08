@@ -13,9 +13,8 @@ final class FakeTokens: InboxTokenSource, @unchecked Sendable {
     private let lock = NSLock()
     private var generationValue: UInt64 = 1
     private var queue: [String]
-    private(set) var replaceCalls = 0
+    private(set) var replaceRequests = [(token: String, generation: UInt64)]()
     var failure: Error?
-    var currentIsFresh = true
     var onToken: (() -> Void)?
 
     init(tokens: [String] = ["tok-1", "tok-2"]) {
@@ -40,12 +39,13 @@ final class FakeTokens: InboxTokenSource, @unchecked Sendable {
         return (queue.count > 1 ? queue.removeFirst() : queue[0], generationValue)
     }
 
-    func isCurrent(_: String) async -> Bool {
-        currentIsFresh
+    var replaceCalls: Int {
+        lock.lock(); defer { lock.unlock() }
+        return replaceRequests.count
     }
 
-    func replaceRejected() async {
-        lock.lock(); replaceCalls += 1; lock.unlock()
+    func replaceIfCurrent(_ token: String, generation: UInt64) async {
+        lock.lock(); replaceRequests.append((token, generation)); lock.unlock()
     }
 }
 

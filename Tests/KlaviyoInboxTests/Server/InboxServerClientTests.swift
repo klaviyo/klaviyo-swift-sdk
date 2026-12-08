@@ -202,16 +202,6 @@ struct InboxServerClientTests {
     }
 
     @Test
-    func a401WithAStaleTokenSkipsTheRefreshButStillRetries() async throws {
-        let transport = FakeTransport([response(401), response(200, okPage)])
-        let tokens = FakeTokens()
-        tokens.currentIsFresh = false
-        _ = try await fetch(transport, tokens: tokens)
-        #expect(tokens.replaceCalls == 0)
-        #expect(transport.calls.count == 2)
-    }
-
-    @Test
     func aPostRetryKeepsTheSameBody() async throws {
         let transport = FakeTransport([response(401), response(200, Fixture.accepted(1))])
         let actual11 = try await submit(transport)
@@ -363,6 +353,28 @@ struct InboxServerClientTests {
             #expect(result == .rejected(code: nil, detail: nil), "\(cursor.debugDescription)")
         }
         #expect(transport.calls.isEmpty)
+    }
+}
+
+extension InboxServerClientTests {
+    @Test
+    func aTokenFailureAfterTheGenerationMovedIsIdentityChanged() async throws {
+        let tokens = FakeTokens()
+        tokens.failure = InboxTokenFailure.notReady
+        tokens.onToken = { tokens.bumpGeneration() }
+        let result = try await fetch(FakeTransport(status: 200), tokens: tokens)
+        #expect(result == .identityChanged)
+    }
+
+    /// The manager decides whether the token is still current, in one step (see
+    /// `AuthTokenManager.refreshIfCurrent`). The client only names the token and its generation.
+    @Test
+    func a401AsksToReplaceTheRejectedTokenOfItsGeneration() async throws {
+        let transport = FakeTransport([response(401), response(200, okPage)])
+        let tokens = FakeTokens()
+        _ = try await fetch(transport, tokens: tokens)
+        #expect(tokens.replaceRequests.map(\.token) == ["tok-1"])
+        #expect(tokens.replaceRequests.map(\.generation) == [tokens.currentGeneration])
     }
 }
 #endif

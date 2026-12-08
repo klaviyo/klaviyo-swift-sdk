@@ -2,7 +2,7 @@
 //  InboxServerResult.swift
 //  KlaviyoInbox
 //
-//  Result and error taxonomy for the Mobile Inbox server client (MAGE-1701).
+//  Result and error taxonomy for the Mobile Inbox server client.
 //
 
 import Foundation
@@ -19,7 +19,7 @@ enum InboxUnavailableReason: String, Equatable {
     case token
 }
 
-/// The outcome of one server call. Retry, backoff and persistence are the caller's job (MAGE-1733).
+/// The outcome of one server call. Retry, backoff and persistence are the caller's job.
 enum InboxServerResult<Value> {
     case success(Value)
     /// No profile id, no token provider, or no profile identifier. Nothing was sent.

@@ -29,9 +29,9 @@ enum InboxTokenFailure: Error, Equatable {
 protocol InboxTokenSource: Sendable {
     var currentGeneration: UInt64 { get }
     func token() async throws -> (token: String, generation: UInt64)
-    func isCurrent(_ token: String) async -> Bool
-    /// Discards a token the server rejected and waits for a replacement. Never throws.
-    func replaceRejected() async
+    /// Discards `token`, which the server rejected, and waits for a replacement. Does nothing when
+    /// another refresh already replaced it or `generation` is no longer current. Never throws.
+    func replaceIfCurrent(_ token: String, generation: UInt64) async
 }
 
 struct AuthTokenManagerTokenSource: InboxTokenSource {
@@ -59,11 +59,7 @@ struct AuthTokenManagerTokenSource: InboxTokenSource {
         }
     }
 
-    func isCurrent(_ token: String) async -> Bool {
-        await manager.isCurrentToken(token)
-    }
-
-    func replaceRejected() async {
-        await manager.refreshRejectedToken()
+    func replaceIfCurrent(_ token: String, generation: UInt64) async {
+        await manager.refreshIfCurrent(token: token, generation: generation)
     }
 }
