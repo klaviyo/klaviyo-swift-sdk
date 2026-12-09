@@ -172,6 +172,10 @@ struct InboxServerClient {
             }
             return .success(issued.token)
         } catch let failure as InboxTokenFailure {
+            // A cancelled caller stays cancelled, even when the token wait timed out or the identity moved.
+            if Task.isCancelled {
+                throw CancellationError()
+            }
             // A provider change also bumps the generation, so check it before reading the failure.
             guard tokens.currentGeneration == snapshot else { return .failure(.identityChanged) }
             switch failure {

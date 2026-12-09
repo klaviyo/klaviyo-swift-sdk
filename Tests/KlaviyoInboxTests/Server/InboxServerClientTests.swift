@@ -376,5 +376,20 @@ extension InboxServerClientTests {
         #expect(tokens.replaceRequests.map(\.token) == ["tok-1"])
         #expect(tokens.replaceRequests.map(\.generation) == [tokens.currentGeneration])
     }
+
+    /// A cancelled caller whose token wait ends in a failure (for example a timeout) still throws.
+    /// The generation also moves, so this pins cancellation ahead of `identityChanged`.
+    @Test
+    func callerCancellationWinsOverATokenFailure() async {
+        let tokens = FakeTokens()
+        tokens.failure = InboxTokenFailure.unavailable
+        tokens.onToken = {
+            tokens.bumpGeneration()
+            withUnsafeCurrentTask { $0?.cancel() }
+        }
+        let client = makeClient(tokens: tokens, transport: FakeTransport(status: 200))
+        let task = Task { try await client.fetchPage(profileId: Fixture.profileID) }
+        await #expect(throws: CancellationError.self) { _ = try await task.value }
+    }
 }
 #endif
