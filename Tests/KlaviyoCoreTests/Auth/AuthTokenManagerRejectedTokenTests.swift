@@ -9,7 +9,6 @@ import Foundation
 #if canImport(Testing)
 import Testing
 
-@Suite
 struct AuthTokenManagerRejectedTokenTests {
     /// Fixed instant every test pins its clock and tokens to.
     private let referenceDate = Date(timeIntervalSince1970: 1_700_000_000)
@@ -27,6 +26,56 @@ struct AuthTokenManagerRejectedTokenTests {
         #expect(invocations == 2, "expected one provider call, then the replacement served from cache")
         let delivered = await firstElement(of: fixture.refreshes)
         #expect(delivered == replacement)
+    }
+
+    @Test
+    func refreshIfCurrentReplacesTheCachedRejectedToken() async throws {
+        let replacement = try token("replacement")
+        let fixture = try await makeWarmFixture { _ in replacement }
+        let generation = fixture.manager.currentIdentityGeneration
+        let rejectedIsCached = await fixture.manager.isCurrentToken(fixture.rejected)
+        try #require(rejectedIsCached)
+
+        await fixture.manager.refreshIfCurrent(token: fixture.rejected, generation: generation)
+
+        let cached = await fixture.manager.isCurrentToken(replacement)
+        #expect(cached)
+        let invocations = await fixture.counter.value
+        #expect(invocations == 2, "expected one provider call, saw \(invocations - 1)")
+    }
+
+    /// A rejection that arrives after another refresh already installed a new token must
+    /// keep that token and make no provider call.
+    @Test
+    func refreshIfCurrentKeepsATokenInstalledAfterTheRejection() async throws {
+        let fresh = try token("fresh")
+        let fixture = try await makeWarmFixture { _ in fresh }
+        let generation = fixture.manager.currentIdentityGeneration
+        await fixture.manager.refreshRejectedToken()
+        let freshIsCached = await fixture.manager.isCurrentToken(fresh)
+        try #require(freshIsCached)
+
+        await fixture.manager.refreshIfCurrent(token: fixture.rejected, generation: generation)
+
+        let kept = await fixture.manager.isCurrentToken(fresh)
+        #expect(kept, "the late rejection must not evict the fresh token")
+        let invocations = await fixture.counter.value
+        #expect(invocations == 2, "the late rejection must not call the provider")
+    }
+
+    @Test
+    func refreshIfCurrentIgnoresAStaleGeneration() async throws {
+        let fixture = try await makeWarmFixture { _ in try token("replacement") }
+        let generation = fixture.manager.currentIdentityGeneration
+        let rejectedIsCached = await fixture.manager.isCurrentToken(fixture.rejected)
+        try #require(rejectedIsCached)
+
+        await fixture.manager.refreshIfCurrent(token: fixture.rejected, generation: generation + 1)
+
+        let cached = await fixture.manager.isCurrentToken(fixture.rejected)
+        #expect(cached, "a stale generation must not discard the cached token")
+        let invocations = await fixture.counter.value
+        #expect(invocations == 1)
     }
 
     @Test
@@ -199,6 +248,8 @@ extension AuthTokenManagerRejectedTokenTests {
         let counter: CallCounter
         /// Subscribed after the warm-up token was published.
         let refreshes: AsyncStream<String>
+        /// The warm-up token, cached when the fixture is returned.
+        let rejected: String
     }
 
     private var refSeconds: TimeInterval {
@@ -238,7 +289,7 @@ extension AuthTokenManagerRejectedTokenTests {
         try await counter.waitFor(atLeast: 1)
         await gate.waitUntilSleeping(atLeast: 1)
         let refreshes = await manager.tokens()
-        return Fixture(manager: manager, counter: counter, refreshes: refreshes)
+        return Fixture(manager: manager, counter: counter, refreshes: refreshes, rejected: rejected)
     }
 
     /// Opens `latches` if the test is still running after a minute, so a wait that
