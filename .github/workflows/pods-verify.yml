@@ -48,7 +48,7 @@ jobs:
           echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
           echo "SHORT_SHA=${GITHUB_SHA:0:7}" >> "$GITHUB_ENV"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: |
             scripts/pods-verify.sh
