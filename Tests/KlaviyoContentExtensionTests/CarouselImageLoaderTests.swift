@@ -59,6 +59,15 @@ final class CarouselImageLoaderTests: XCTestCase {
         XCTAssertEqual(image.size, CGSize(width: 200, height: 100))
     }
 
+    func testOnePixelImageIsReturnedUncropped() throws {
+        // At the 2:1 card ratio a 1x1 image would crop to 1x0, which has no pixels to draw.
+        let url = try Fixtures.solidFile(size: CGSize(width: 1, height: 1), testCase: self)
+
+        let image = try XCTUnwrap(CarouselImageLoader.image(at: url, pixelSize: target, scale: 1))
+
+        XCTAssertEqual(image.size, CGSize(width: 1, height: 1))
+    }
+
     func testRotatedJPEGIsDecodedUpright() throws {
         // Stored 200x100 with its top 40 rows red. EXIF orientation 6 displays it rotated 90° clockwise,
         // as 100x200 with the red on the right.

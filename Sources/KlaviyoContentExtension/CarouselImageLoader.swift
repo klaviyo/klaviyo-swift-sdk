@@ -90,11 +90,14 @@ enum CarouselImageLoader {
     ///
     /// The crop box comes from the thumbnail's actual size, since ImageIO can round it a pixel away from
     /// the requested size. The copy frees the thumbnail; `CGImage.cropping(to:)` would keep it alive.
+    ///
+    /// An image too small for a whole-pixel crop (1×1 crops to 1×0) comes back uncropped so it still
+    /// displays. `CarouselCardView` fills and clips it to the card.
     private static func centerCrop(_ image: CGImage) -> CGImage? {
         let ratio = CarouselLayout.imageAspectRatio
         let width = min(CGFloat(image.width), (CGFloat(image.height) / ratio).rounded(.down))
         let height = (width * ratio).rounded(.down)
-        guard width >= 1, height >= 1 else { return nil }
+        guard width >= 1, height >= 1 else { return image }
         let origin = CGPoint(
             x: ((CGFloat(image.width) - width) / 2).rounded(.down),
             y: ((CGFloat(image.height) - height) / 2).rounded(.down)
