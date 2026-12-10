@@ -57,6 +57,26 @@ struct InboxCaptureTests {
     }
 
     @Test
+    func aPushWithNoTitleAndNoBodyIsSkippedWithoutCallingTheSink() async {
+        let sink = RecordingInboxCaptureSink()
+        let userInfo = InboxPayloadFixtures.userInfo(InboxPayloadFixtures.minimalWithoutText())
+        let result = await makeCapture(sink: sink).capture(userInfo: userInfo)
+        #expect(result == .skipped)
+        #expect(sink.records.isEmpty)
+    }
+
+    @Test
+    func aPushWithOnlyATitleOrOnlyABodyReachesTheSink() async {
+        for members in [#""aps": {"alert": {"title": "T"}}"#, #""aps": {"alert": {"body": "B"}}"#] {
+            let sink = RecordingInboxCaptureSink(result: .captured)
+            let userInfo = InboxPayloadFixtures.userInfo(InboxPayloadFixtures.minimalWithoutText(members))
+            let result = await makeCapture(sink: sink).capture(userInfo: userInfo)
+            #expect(result == .captured, Comment(rawValue: members))
+            #expect(sink.records.count == 1)
+        }
+    }
+
+    @Test
     func withoutNotificationPermissionSkipsWithoutCallingTheSink() async {
         let sink = RecordingInboxCaptureSink()
         let result = await makeCapture(sink: sink, authorized: false).capture(userInfo: klaviyoPush)

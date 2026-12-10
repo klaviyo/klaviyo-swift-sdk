@@ -48,7 +48,7 @@ struct InboxPayloadParserTests {
     private func parseMetadata(_ members: String) -> InboxRecord? {
         let extra = members.isEmpty ? "" : ", \(members)"
         return parse(
-            #"{"body": {"_k": {"tm": "\#(tm)", "timestamp": "\#(InboxPayloadFixtures.timestamp)"\#(extra)}}}"#
+            #"{"aps": {"alert": "Hi"}, "body": {"_k": {"tm": "\#(tm)", "timestamp": "\#(InboxPayloadFixtures.timestamp)"\#(extra)}}}"#
         )
     }
 
@@ -122,7 +122,7 @@ struct InboxPayloadParserTests {
 
     @Test
     func numericTransmissionIDIsStringified() {
-        #expect(parse(#"{"body": {"_k": {"tm": 12345, "c": "AbC123", "timestamp": "\#(InboxPayloadFixtures.timestamp)"}}}"#)?.attribution.transmissionID == "12345")
+        #expect(parse(#"{"aps": {"alert": "Hi"}, "body": {"_k": {"tm": 12345, "c": "AbC123", "timestamp": "\#(InboxPayloadFixtures.timestamp)"}}}"#)?.attribution.transmissionID == "12345")
     }
 
     @Test
@@ -140,10 +140,40 @@ struct InboxPayloadParserTests {
     }
 
     @Test
-    func missingAlertStillCapturesWithNilTitleAndBody() throws {
-        let record = try #require(parse(InboxPayloadFixtures.minimal()))
-        #expect(record.title == nil)
-        #expect(record.body == nil)
+    func aPushWithNoTitleAndNoBodyIsNotStored() {
+        #expect(parse(InboxPayloadFixtures.minimalWithoutText()) == nil)
+    }
+
+    /// Presence only: a missing or null title and body is "none".
+    @Test(arguments: [
+        #""aps": {"alert": {}}"#,
+        #""aps": {"alert": {"title": null, "body": null}}"#,
+        #""aps": {"alert": null}"#,
+        #""aps": {}"#
+    ])
+    func missingOrNullTextCountsAsNoTitleAndNoBody(members: String) {
+        #expect(parse(InboxPayloadFixtures.minimalWithoutText(members)) == nil, Comment(rawValue: members))
+    }
+
+    /// An empty or whitespace-only title or body is present, so the push is stored.
+    @Test(arguments: [
+        #""aps": {"alert": ""}"#,
+        #""aps": {"alert": "   "}"#,
+        #""aps": {"alert": {"title": "", "body": " \n "}}"#,
+        #""aps": {"alert": {"title": ""}}"#
+    ])
+    func emptyOrBlankTextIsStillPresent(members: String) {
+        #expect(parse(InboxPayloadFixtures.minimalWithoutText(members)) != nil, Comment(rawValue: members))
+    }
+
+    @Test
+    func aPushWithOnlyATitleOrOnlyABodyIsStored() throws {
+        let onlyTitle = try #require(parse(InboxPayloadFixtures.minimalWithoutText(#""aps": {"alert": {"title": "T"}}"#)))
+        #expect(onlyTitle.title == "T")
+        #expect(onlyTitle.body == nil)
+        let onlyBody = try #require(parse(InboxPayloadFixtures.minimalWithoutText(#""aps": {"alert": {"body": "B"}}"#)))
+        #expect(onlyBody.title == nil)
+        #expect(onlyBody.body == "B")
     }
 
     @Test
@@ -226,7 +256,7 @@ struct InboxPayloadParserTests {
     @Test
     func nonFiniteTimestampIsNotParsed() {
         for value in ["nan", "inf", "-infinity"] {
-            let payload = #"{"body": {"_k": {"tm": "t", "c": "AbC123", "timestamp": "\#(value)"}}}"#
+            let payload = #"{"aps": {"alert": "Hi"}, "body": {"_k": {"tm": "t", "c": "AbC123", "timestamp": "\#(value)"}}}"#
             #expect(parse(payload) == nil, Comment(rawValue: value))
         }
     }
@@ -240,7 +270,7 @@ struct InboxPayloadParserTests {
             ("1791460800000", base)
         ]
         for (value, expected) in cases {
-            let record = try #require(parse(#"{"body": {"_k": {"tm": "t", "c": "AbC123", "timestamp": \#(value)}}}"#))
+            let record = try #require(parse(#"{"aps": {"alert": "Hi"}, "body": {"_k": {"tm": "t", "c": "AbC123", "timestamp": \#(value)}}}"#))
             #expect(record.sentAt == expected, Comment(rawValue: value))
         }
     }
@@ -254,7 +284,7 @@ struct InboxPayloadParserTests {
     // MARK: Action buttons
 
     private func actions(_ buttons: String) throws -> [InboxAction] {
-        let json = #"{"body": {"_k": {"tm": "t", "c": "AbC123", "timestamp": "\#(InboxPayloadFixtures.timestamp)"}, "action_buttons": \#(buttons)}}"#
+        let json = #"{"aps": {"alert": "Hi"}, "body": {"_k": {"tm": "t", "c": "AbC123", "timestamp": "\#(InboxPayloadFixtures.timestamp)"}, "action_buttons": \#(buttons)}}"#
         return try #require(parse(json)).actions
     }
 
@@ -332,7 +362,7 @@ struct InboxPayloadParserTests {
     @Test
     func eachBadgeKeyAloneProducesABadge() throws {
         let cases: [(String, InboxBadge)] = [
-            (#""aps": {"badge": 4}"#, InboxBadge(apsBadge: 4)),
+            (#""aps": {"alert": "Hi", "badge": 4}"#, InboxBadge(apsBadge: 4)),
             (#""badge_config": "increment_one""#, InboxBadge(config: "increment_one")),
             (#""badge_value": "8""#, InboxBadge(value: 8)),
             (#""notification_count": 2"#, InboxBadge(notificationCount: 2))
@@ -346,12 +376,12 @@ struct InboxPayloadParserTests {
     @Test
     func transportFlagsAcceptBooleansAndNumbers() throws {
         let asBools = try #require(parse(InboxPayloadFixtures.minimal(
-            #""aps": {"mutable-content": true, "content-available": false}"#
+            #""aps": {"alert": "Hi", "mutable-content": true, "content-available": false}"#
         )))
         #expect(asBools.transport.mutableContent == true)
         #expect(asBools.transport.contentAvailable == false)
         let asNumbers = try #require(parse(InboxPayloadFixtures.minimal(
-            #""aps": {"mutable-content": 1, "content-available": 1}"#
+            #""aps": {"alert": "Hi", "mutable-content": 1, "content-available": 1}"#
         )))
         #expect(asNumbers.transport.mutableContent == true)
         #expect(asNumbers.transport.contentAvailable == true)
@@ -359,7 +389,7 @@ struct InboxPayloadParserTests {
 
     @Test
     func soundThatIsADictionaryIsNotRecordedAsATypedValue() throws {
-        let record = try #require(parse(InboxPayloadFixtures.minimal(#""aps": {"sound": {"name": "x"}}"#)))
+        let record = try #require(parse(InboxPayloadFixtures.minimal(#""aps": {"alert": "Hi", "sound": {"name": "x"}}"#)))
         #expect(record.transport.sound == nil)
     }
 
@@ -386,6 +416,7 @@ struct InboxPayloadParserTests {
     @Test
     func payloadWithUnrepresentableValuesStillParses() throws {
         let userInfo: [AnyHashable: Any] = [
+            "aps": ["alert": "Hi"],
             "body": ["_k": ["tm": "t", "c": "AbC123", "timestamp": InboxPayloadFixtures.timestamp, "pt": "x"]],
             "weird": [Double.nan, Data([1]), Date(timeIntervalSince1970: 0)],
             7: "non-string key"

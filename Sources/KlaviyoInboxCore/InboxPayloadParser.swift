@@ -55,9 +55,13 @@ package enum InboxPayloadParser {
         klaviyoMetadata(in: userInfo) != nil
     }
 
-    /// `nil` when the payload is not a Klaviyo push or has no usable `_k.tm` (the dedup key), `_k.c`
-    /// (the company the record is filed under) or `_k.timestamp` (the send time messages are ordered by).
-    /// A company or send time is never guessed.
+    /// `nil` when the payload is not a Klaviyo push, has no usable `_k.tm` (the dedup key), `_k.c`
+    /// (the company the record is filed under) or `_k.timestamp` (the send time messages are ordered by),
+    /// or has neither a title nor a body. A company or send time is never guessed.
+    ///
+    /// A push is a title, a body or both. "Neither" means each is missing or null: presence only. An empty or
+    /// whitespace-only title or body is present, so that push is stored. A push with only one of the two is
+    /// stored too.
     package static func parse(userInfo: [AnyHashable: Any], receivedAt: Date) -> InboxRecord? {
         guard let metadata = klaviyoMetadata(in: userInfo),
               let transmissionID = InboxPayload.string(metadata[Key.transmissionID]),
@@ -71,6 +75,7 @@ package enum InboxPayloadParser {
         let payload = PayloadValue.dictionary(userInfo) ?? [:]
         let aps = PayloadValue.dictionary(payload[Key.aps])
         let alert = alertText(from: aps)
+        guard alert.title != nil || alert.body != nil else { return nil }
 
         return InboxRecord(
             attribution: InboxAttribution(
