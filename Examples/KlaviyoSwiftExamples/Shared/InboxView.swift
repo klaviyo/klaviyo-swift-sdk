@@ -122,7 +122,7 @@ final class InboxModel: ObservableObject {
     }
 
     /// Read and archived are independent, so each change leaves the other alone.
-    func set(_ state: InboxMessageState, for message: InboxMessage) {
+    func set(_ state: InboxMessageStateChange, for message: InboxMessage) {
         perform {
             let exists = try await self.inbox.setMessageState(state, for: message.id)
             return exists ? nil : "That message is no longer stored"
