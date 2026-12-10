@@ -30,6 +30,7 @@ struct InboxClickEventTests {
             id: id,
             title: nil,
             body: nil,
+            thumbnailURL: nil,
             defaultDestination: defaultDestination ?? destination(.deepLink, "myapp://sale"),
             mediaURL: nil,
             mediaType: nil,
@@ -44,6 +45,7 @@ struct InboxClickEventTests {
             badge: nil,
             delivery: .captured,
             state: InboxMessageState(isRead: false, isArchived: false),
+            attribution: [:],
             attributionJSON: attributionJSON
         )
     }

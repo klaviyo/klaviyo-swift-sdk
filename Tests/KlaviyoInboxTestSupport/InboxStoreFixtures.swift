@@ -65,10 +65,12 @@ package enum InboxStoreFixtures {
             attribution: InboxAttribution(
                 transmissionID: tm,
                 companyID: company,
-                rawProperties: Data(#"{"tm":"\#(tm)","c":"\#(company)"}"#.utf8)
+                rawProperties: Data(#"{"tm":"\#(tm)","c":"\#(company)"}"#.utf8),
+                properties: ["tm": tm, "c": company, "$flow": "F1"]
             ),
             title: "Sale",
             body: "50% off",
+            thumbnailURL: URL(string: "https://example.com/i.png"),
             defaultDestination: .deepLink(URL(string: "myapp://home")!),
             mediaURL: URL(string: "https://example.com/i.png"),
             mediaType: "png",

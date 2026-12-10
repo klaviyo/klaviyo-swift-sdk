@@ -67,6 +67,17 @@ package enum InboxPayload {
         return serialize(safe)
     }
 
+    /// Every entry of a properties dictionary (`_k`) as strings, with the top-level device token removed.
+    /// Booleans and numbers become their text (`true` is `"1"`, since a decoded boolean is an `NSNumber`),
+    /// nested values become compact JSON with sorted keys, and null is dropped.
+    package static func attributionProperties(_ properties: [String: Any]) -> [String: String] {
+        var result: [String: String] = [:]
+        for (key, value) in properties where key != deviceTokenKey {
+            if let string = stringified(value) { result[key] = string }
+        }
+        return result
+    }
+
     // MARK: - Private
 
     /// `nil` for non-finite values, which `Double(_:)` accepts from strings like "nan" and "inf".

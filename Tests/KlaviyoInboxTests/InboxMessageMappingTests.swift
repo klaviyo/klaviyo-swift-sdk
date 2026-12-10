@@ -60,6 +60,17 @@ struct InboxMessageMappingTests {
         let object = try #require(json as? [String: Any])
         #expect(object["tm"] as? String == "tm-1")
         #expect(object["pt"] == nil)
+        #expect(message.attribution == ["tm": "tm-1", "c": InboxStoreFixtures.company, "$flow": "F1"])
+    }
+
+    @Test
+    func theThumbnailURLCarriesOver() {
+        #expect(InboxMessage(stored()).thumbnailURL == URL(string: "https://example.com/i.png"))
+        var record = InboxStoreFixtures.record(tm: "tm-1")
+        record.thumbnailURL = nil
+        #expect(InboxMessage(StoredInboxMessage(
+            id: "tm-1", record: record, isRead: false, isArchived: false, sentAt: base, receivedAt: base
+        )).thumbnailURL == nil)
     }
 
     @Test

@@ -72,18 +72,22 @@ package enum InboxPayloadParser {
         let aps = PayloadValue.dictionary(payload[Key.aps])
         let alert = alertText(from: aps)
         guard alert.title != nil || alert.body != nil else { return nil }
+        let mediaURL = InboxPayload.string(payload[Key.richMedia]).flatMap { URL(string: $0) }
+        let mediaType = InboxPayload.string(payload[Key.richMediaType])
 
         return InboxRecord(
             attribution: InboxAttribution(
                 transmissionID: transmissionID,
                 companyID: companyID,
-                rawProperties: InboxPayload.snapshot(metadata)
+                rawProperties: InboxPayload.snapshot(metadata),
+                properties: InboxPayload.attributionProperties(metadata)
             ),
             title: alert.title,
             body: alert.body,
+            thumbnailURL: thumbnailURL(mediaURL, mediaType: mediaType),
             defaultDestination: defaultDestination(from: payload),
-            mediaURL: InboxPayload.string(payload[Key.richMedia]).flatMap { URL(string: $0) },
-            mediaType: InboxPayload.string(payload[Key.richMediaType]),
+            mediaURL: mediaURL,
+            mediaType: mediaType,
             customData: customData(from: payload[Key.keyValuePairs]),
             actions: actions(from: userInfo),
             sentAt: sentAt,
@@ -91,6 +95,22 @@ package enum InboxPayloadParser {
             badge: badge(from: payload, aps: aps)
         )
     }
+
+    /// The rich media URL when it is an image: `rich-media-type` is an image or is missing. Image means an
+    /// extension (`jpg`, `jpeg`, `png`, `gif`, `webp`) or a MIME type (`image/jpeg`, `image/png`,
+    /// `image/gif`, `image/webp`), compared ignoring case. The server's real value format is unverified, so
+    /// both forms are accepted. Anything else, such as `mp4` or `video/mp4`, is not a thumbnail.
+    package static func thumbnailURL(_ url: URL?, mediaType: String?) -> URL? {
+        guard let url else { return nil }
+        guard let type = mediaType?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+              !type.isEmpty else { return url }
+        return imageMediaTypes.contains(type) ? url : nil
+    }
+
+    private static let imageMediaTypes: Set<String> = [
+        "jpg", "jpeg", "png", "gif", "webp",
+        "image/jpeg", "image/png", "image/gif", "image/webp"
+    ]
 
     // MARK: - Private
 
