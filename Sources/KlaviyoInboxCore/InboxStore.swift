@@ -129,6 +129,7 @@ package final class InboxStore: InboxCapturing, @unchecked Sendable {
         message.setValue(record.thumbnailURL?.absoluteString, forKey: Key.thumbnailURL)
         message.setValue(encoded.destination, forKey: Key.defaultDestination)
         message.setValue(record.sentAt, forKey: Key.sentAt)
+        message.setValue(record.expiresAt, forKey: Key.expiresAt)
         message.setValue(InboxDelivery.captured, forKey: Key.delivery)
         message.setValue(encoded.attribution, forKey: Key.attribution)
         message.setValue(record.attribution.rawProperties, forKey: Key.metadata)
@@ -208,6 +209,7 @@ package final class InboxStore: InboxCapturing, @unchecked Sendable {
                 thumbnailURL: (object.value(forKey: Key.thumbnailURL) as? String).flatMap { URL(string: $0) },
                 defaultDestination: destination,
                 sentAt: sentAt,
+                expiresAt: object.value(forKey: Key.expiresAt) as? Date,
                 content: content
             ),
             isRead: object.value(forKey: Key.isRead) as? Bool ?? false,

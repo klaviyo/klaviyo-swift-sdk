@@ -20,6 +20,8 @@ package struct InboxRecord: Equatable {
     package var defaultDestination: InboxDestination
     /// `_k.timestamp`. A push without a valid one is never turned into a record.
     package var sentAt: Date
+    /// The push's `expires_at`. Nil when the push has no valid one.
+    package var expiresAt: Date?
     package var content: InboxRecordContent
 
     package init(
@@ -29,6 +31,7 @@ package struct InboxRecord: Equatable {
         thumbnailURL: URL? = nil,
         defaultDestination: InboxDestination = .openApp,
         sentAt: Date,
+        expiresAt: Date? = nil,
         content: InboxRecordContent
     ) {
         self.attribution = attribution
@@ -37,6 +40,7 @@ package struct InboxRecord: Equatable {
         self.thumbnailURL = thumbnailURL
         self.defaultDestination = defaultDestination
         self.sentAt = sentAt
+        self.expiresAt = expiresAt
         self.content = content
     }
 }
