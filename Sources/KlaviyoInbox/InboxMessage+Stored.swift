@@ -22,8 +22,13 @@ extension InboxMessage {
             defaultDestination: InboxDestination(record.defaultDestination),
             sentAt: stored.sentAt,
             delivery: InboxMessageDelivery(rawValue: stored.delivery),
-            state: InboxMessageState(isRead: stored.isRead, isArchived: stored.isArchived),
+            state: InboxMessageState(
+                isRead: stored.isRead,
+                isArchived: stored.isArchived,
+                updatedAt: stored.updatedAt
+            ),
             attribution: record.attribution.properties,
+            expiresAt: stored.expiresAt,
             attributionJSON: record.attribution.rawProperties
         )
     }

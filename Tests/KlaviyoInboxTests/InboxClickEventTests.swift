@@ -49,6 +49,7 @@ struct InboxClickEventTests {
             delivery: .captured,
             state: InboxMessageState(isRead: false, isArchived: false),
             attribution: [:],
+            expiresAt: nil,
             attributionJSON: attributionJSON
         )
     }

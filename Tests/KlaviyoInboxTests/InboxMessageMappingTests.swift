@@ -149,6 +149,28 @@ struct InboxMessageMappingTests {
     }
 
     @Test
+    func updatedAtAndExpiresAtCarryOverButAreNotPublic() {
+        let updated = base.addingTimeInterval(9)
+        let expires = base.addingTimeInterval(99)
+        var stored = stored(isRead: true)
+        stored.updatedAt = updated
+        stored.expiresAt = expires
+        let message = InboxMessage(stored)
+        #expect(message.state.updatedAt == updated)
+        #expect(message.expiresAt == expires)
+        #expect(InboxMessage(self.stored()).state.updatedAt == nil)
+        #expect(InboxMessage(self.stored()).expiresAt == nil)
+    }
+
+    @Test
+    func statesWithTheSameFlagsButADifferentUpdatedAtAreNotEqual() {
+        let first = InboxMessageState(isRead: true, isArchived: false, updatedAt: base)
+        let second = InboxMessageState(isRead: true, isArchived: false, updatedAt: base.addingTimeInterval(1))
+        #expect(first != second)
+        #expect(first.isRead == second.isRead && first.isArchived == second.isArchived)
+    }
+
+    @Test
     func aCapturedMessageHasTheCapturedDelivery() {
         #expect(InboxMessage(stored()).delivery == .captured)
     }
