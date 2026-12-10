@@ -121,8 +121,8 @@ struct MobileInboxClickByIDTests {
         try await inbox.trackMessageClick(messageID: "tm-1")
 
         let message = try await inbox.fetchPage().messages.first
-        #expect(message?.isRead == false)
-        #expect(message?.isArchived == false)
+        #expect(message?.state.isRead == false)
+        #expect(message?.state.isArchived == false)
     }
 
     @Test

@@ -53,7 +53,7 @@ struct MobileInboxBulkStateTests {
         let page = try await inbox.fetchPage()
         #expect(changed == 2)
         #expect(unread == 0)
-        #expect(page.messages.map(\.isRead) == [true, true, true])
+        #expect(page.messages.map(\.state.isRead) == [true, true, true])
     }
 
     @Test
