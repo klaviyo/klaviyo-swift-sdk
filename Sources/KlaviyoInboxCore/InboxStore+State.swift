@@ -75,8 +75,8 @@ extension InboxStore {
         return update
     }
 
-    /// Sets `field` to `value` on the company's messages that match `isRead` and `isArchived` (nil matches
-    /// either) and are not already in that state, and returns how many changed. The changed messages all get
+    /// Sets `field` to `value` on the company's messages that match `isRead`, `isArchived` and `types` (nil
+    /// matches either, or every type) and are not already in that state, and returns how many changed. The changed messages all get
     /// the same `updatedAt`; the rest keep theirs.
     ///
     /// One batch `UPDATE`: atomic, and no message is loaded, so the Notification Service Extension's writes
@@ -87,8 +87,10 @@ extension InboxStore {
         for field: InboxStateField,
         companyID: String,
         isRead: Bool? = nil,
-        isArchived: Bool? = nil
+        isArchived: Bool? = nil,
+        types: InboxTypeScope? = nil
     ) async throws -> Int {
+        guard !types.matchesNothing else { return 0 }
         let changedAt = now()
         let changed = try await perform { context -> Int in
             defer { context.reset() }
@@ -102,6 +104,9 @@ extension InboxStore {
             }
             if let isArchived {
                 predicates.append(NSPredicate(format: "%K == %@", Key.isArchived, NSNumber(value: isArchived)))
+            }
+            if let typePredicate = types?.predicate {
+                predicates.append(typePredicate)
             }
             return try Self.batchUpdate(value, for: field, matching: predicates, at: changedAt, in: context)
         }
