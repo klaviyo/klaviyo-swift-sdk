@@ -28,26 +28,35 @@ struct InboxClickEventTests {
     ) -> InboxMessage {
         InboxMessage(
             id: id,
+            content: .push(PushContent(
+                title: nil,
+                body: nil,
+                media: nil,
+                actions: actions ?? [
+                    InboxAction(id: "shop", label: "Shop now", destination: destination(.deepLink, "myapp://shop")),
+                    InboxAction(id: "site", label: "Visit", destination: destination(.openUrl, "https://a.com")),
+                    InboxAction(id: "open", label: "Open", destination: destination(.openApp, nil))
+                ],
+                customData: [:],
+                badge: nil,
+                receivedAt: Date()
+            )),
             title: nil,
             body: nil,
             thumbnailURL: nil,
             defaultDestination: defaultDestination ?? destination(.deepLink, "myapp://sale"),
-            mediaURL: nil,
-            mediaType: nil,
-            customData: [:],
-            actions: actions ?? [
-                InboxAction(id: "shop", label: "Shop now", destination: destination(.deepLink, "myapp://shop")),
-                InboxAction(id: "site", label: "Visit", destination: destination(.openUrl, "https://a.com")),
-                InboxAction(id: "open", label: "Open", destination: destination(.openApp, nil))
-            ],
             sentAt: Date(),
-            receivedAt: Date(),
-            badge: nil,
             delivery: .captured,
             state: InboxMessageState(isRead: false, isArchived: false),
             attribution: [:],
             attributionJSON: attributionJSON
         )
+    }
+
+    /// The buttons of a test message, which is always a push.
+    private func actions(of message: InboxMessage) -> [InboxAction] {
+        guard case let .push(push) = message.content else { return [] }
+        return push.actions
     }
 
     private func make(
@@ -82,7 +91,7 @@ struct InboxClickEventTests {
     @Test
     func aButtonClickReportsTheButtonsDestinationAndLabel() {
         let message = message()
-        let event = make(message, action: message.actions[1])
+        let event = make(message, action: actions(of: message)[1])
         #expect(property(event, "Action Type") == "open_url")
         #expect(property(event, "Action URL") == "https://a.com")
         #expect(property(event, "Button Label") == "Visit")
@@ -91,7 +100,7 @@ struct InboxClickEventTests {
     @Test
     func anOpenAppButtonHasNoURL() {
         let message = message()
-        let event = make(message, action: message.actions[2])
+        let event = make(message, action: actions(of: message)[2])
         #expect(property(event, "Action Type") == "open_app")
         #expect(property(event, "Action URL") == nil)
         #expect(property(event, "Button Label") == "Open")
@@ -157,7 +166,7 @@ struct InboxClickEventTests {
         let message = message()
         let event = make(
             message,
-            action: message.actions[0],
+            action: actions(of: message)[0],
             properties: [
                 "Action Type": "forged",
                 "Inbox Transmission ID": "forged",

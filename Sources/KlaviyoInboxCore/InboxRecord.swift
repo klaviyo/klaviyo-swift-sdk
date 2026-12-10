@@ -8,25 +8,19 @@
 import Foundation
 import KlaviyoFoundation
 
-/// A delivered Klaviyo push, normalized. Plain data: storage concerns (namespace, read and archive
-/// state) belong to the store that wraps it. The only raw data kept is `attribution.rawProperties`.
-package struct InboxRecord: Equatable, Codable {
+/// A message to store: an envelope plus typed content. Plain data: storage concerns (namespace, read and
+/// archive state) belong to the store that wraps it. The only raw data kept is `attribution.rawProperties`.
+package struct InboxRecord: Equatable {
     package var attribution: InboxAttribution
+    /// Title and body for the list row. May be a preview of `content`'s full text.
     package var title: String?
     package var body: String?
     /// Image only. A push fills it from `rich-media` when `rich-media-type` is an image or is missing.
     package var thumbnailURL: URL?
     package var defaultDestination: InboxDestination
-    package var mediaURL: URL?
-    package var mediaType: String?
-    package var customData: [String: String]
-    /// In payload order.
-    package var actions: [InboxAction]
     /// `_k.timestamp`. A push without a valid one is never turned into a record.
     package var sentAt: Date
-    /// Set by capture from the device clock, never by the parser.
-    package var receivedAt: Date
-    package var badge: InboxBadge?
+    package var content: InboxRecordContent
 
     package init(
         attribution: InboxAttribution,
@@ -34,30 +28,107 @@ package struct InboxRecord: Equatable, Codable {
         body: String? = nil,
         thumbnailURL: URL? = nil,
         defaultDestination: InboxDestination = .openApp,
-        mediaURL: URL? = nil,
-        mediaType: String? = nil,
-        customData: [String: String] = [:],
-        actions: [InboxAction] = [],
         sentAt: Date,
-        receivedAt: Date,
-        badge: InboxBadge? = nil
+        content: InboxRecordContent
     ) {
         self.attribution = attribution
         self.title = title
         self.body = body
         self.thumbnailURL = thumbnailURL
         self.defaultDestination = defaultDestination
-        self.mediaURL = mediaURL
-        self.mediaType = mediaType
-        self.customData = customData
-        self.actions = actions
         self.sentAt = sentAt
-        self.receivedAt = receivedAt
-        self.badge = badge
+        self.content = content
     }
 }
 
-package struct InboxAttribution: Equatable, Codable {
+/// What a message carries beyond its envelope.
+package enum InboxRecordContent: Equatable {
+    case push(InboxPushContent)
+    /// A type string the SDK has no case for. The raw type and its JSON are kept verbatim.
+    case unknown(type: String, json: Data)
+
+    /// The stored `type` string for a push.
+    package static let pushType = "push"
+
+    /// The raw type string, as stored in the `type` column.
+    package var typeString: String {
+        switch self {
+        case .push: Self.pushType
+        case let .unknown(type, _): type
+        }
+    }
+
+    /// The bytes stored in the content column.
+    package func encoded() throws -> Data {
+        switch self {
+        case let .push(push): try JSONEncoder().encode(push)
+        case let .unknown(_, json): json
+        }
+    }
+
+    /// Rebuilds content from the stored `type` and blob. Never throws: an unreadable blob for a known type
+    /// returns that type with capture defaults, so a host that filters to push always gets push content.
+    /// `fallback` supplies the envelope values those defaults use, and `onUnreadable` is called when the
+    /// blob could not be read.
+    package static func decode(
+        type: String,
+        blob: Data?,
+        fallback: InboxPushContent,
+        onUnreadable: () -> Void = {}
+    ) -> InboxRecordContent {
+        guard type == pushType else { return .unknown(type: type, json: blob ?? Data()) }
+        if let blob, let push = try? JSONDecoder().decode(InboxPushContent.self, from: blob) {
+            return .push(push)
+        }
+        onUnreadable()
+        return .push(fallback)
+    }
+}
+
+/// The content of a delivered push.
+package struct InboxPushContent: Equatable, Codable {
+    /// Full title and body, for a detail view.
+    package var title: String?
+    package var body: String?
+    package var media: InboxRecordMedia?
+    /// In payload order.
+    package var actions: [InboxAction]
+    package var customData: [String: String]
+    package var badge: InboxBadge?
+    /// When this device captured the push. Set by capture from the device clock, never by the parser.
+    package var receivedAt: Date
+
+    package init(
+        title: String? = nil,
+        body: String? = nil,
+        media: InboxRecordMedia? = nil,
+        actions: [InboxAction] = [],
+        customData: [String: String] = [:],
+        badge: InboxBadge? = nil,
+        receivedAt: Date
+    ) {
+        self.title = title
+        self.body = body
+        self.media = media
+        self.actions = actions
+        self.customData = customData
+        self.badge = badge
+        self.receivedAt = receivedAt
+    }
+}
+
+package struct InboxRecordMedia: Equatable, Codable {
+    package var url: URL
+    /// `rich-media-type` as sent, nil if none.
+    package var type: String?
+
+    package init(url: URL, type: String? = nil) {
+        self.url = url
+        self.type = type
+    }
+}
+
+package struct InboxAttribution: Equatable {
     /// `_k.tm`: unique per delivery, the deduplication key.
     package var transmissionID: String
     /// `_k.c`: the company that sent the push, which the store files the record under.

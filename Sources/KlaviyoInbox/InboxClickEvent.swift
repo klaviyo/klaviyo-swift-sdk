@@ -174,7 +174,9 @@ extension MobileInbox {
         guard let message = try await storedMessage(id: messageID) else { return false }
         let action: InboxAction?
         if let actionID {
-            guard let match = message.actions.first(where: { $0.id == actionID }) else { return false }
+            // Only a push has buttons, so any other content has none to match.
+            guard case let .push(push) = message.content,
+                  let match = push.actions.first(where: { $0.id == actionID }) else { return false }
             action = match
         } else {
             action = nil

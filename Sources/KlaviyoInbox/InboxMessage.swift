@@ -7,6 +7,7 @@
 
 import Foundation
 import KlaviyoFoundation
+import KlaviyoInboxCore
 
 /// What a tap on a message or one of its buttons does. The host performs the navigation; the SDK never
 /// opens a destination on its own.
@@ -45,15 +46,60 @@ public struct InboxMessageDelivery: Hashable, Sendable {
     public let rawValue: String
 
     /// Captured on this device from a delivered push.
-    public static let captured = InboxMessageDelivery(rawValue: "captured")
-    public static let server = InboxMessageDelivery(rawValue: "server")
-    public static let external = InboxMessageDelivery(rawValue: "external")
+    public static let captured = InboxMessageDelivery(rawValue: InboxDelivery.captured)
+    public static let server = InboxMessageDelivery(rawValue: InboxDelivery.server)
+    public static let external = InboxMessageDelivery(rawValue: InboxDelivery.external)
 }
 
 /// A message's local state.
 public struct InboxMessageState: Hashable, Sendable {
     public let isRead: Bool
     public let isArchived: Bool
+}
+
+/// The kind of content a message carries. Adding a case ships as a major version.
+public enum InboxMessageType: Hashable, Sendable {
+    case push
+    /// A type string this version of the SDK has no case for. See ``InboxContent/unknown(type:json:)``.
+    case unknown
+}
+
+/// What a message carries beyond its envelope.
+public enum InboxContent: Hashable, Sendable {
+    case push(PushContent)
+    /// A type this version of the SDK does not know. The raw type string and its JSON are kept verbatim.
+    case unknown(type: String, json: Data)
+
+    public var type: InboxMessageType {
+        switch self {
+        case .push: .push
+        case .unknown: .unknown
+        }
+    }
+}
+
+/// The media a push carried.
+public struct InboxMedia: Hashable, Sendable {
+    public let url: URL
+    /// `rich-media-type` as sent, nil if the push had none.
+    public let type: String?
+}
+
+/// The content of a delivered push.
+public struct PushContent: Hashable, Sendable {
+    /// The full title, for a detail view. ``InboxMessage/title`` is the list row's.
+    public let title: String?
+    /// The full body, for a detail view. ``InboxMessage/body`` is the list row's.
+    public let body: String?
+    /// The host downloads and caches the media. Only the URL is stored.
+    public let media: InboxMedia?
+    /// In the order the push configured them.
+    public let actions: [InboxAction]
+    /// From the push's `key_value_pairs`. Empty if it had none.
+    public let customData: [String: String]
+    public let badge: InboxBadge?
+    /// When this device captured the push.
+    public let receivedAt: Date
 }
 
 /// The badge instructions a push carried. Parsed and kept for the host to read; the inbox's own unread
@@ -68,28 +114,26 @@ public struct InboxBadge: Hashable, Sendable {
     public let notificationCount: Int?
 }
 
-/// A message in the inbox.
+/// A message in the inbox: an envelope every message has, and typed ``content``.
+///
+/// A push is captured only when its payload sets `send_to_inbox` to `true` or `1` and the user has allowed
+/// notifications. A push with no title and no body is not captured.
 public struct InboxMessage: Hashable, Sendable {
     /// Opaque. Stable for the life of the message.
     public let id: String
+    /// Derived from ``content``.
+    public var type: InboxMessageType { content.type }
+    public let content: InboxContent
+    /// For the list row. May be a preview of the content's full text.
     public let title: String?
     public let body: String?
     /// An image the host downloads and caches. Nil when the message has none or its media is not an image.
     public let thumbnailURL: URL?
     /// What tapping the message does.
     public let defaultDestination: InboxDestination
-    /// The host downloads and caches the media. Only the URL is stored.
-    public let mediaURL: URL?
-    public let mediaType: String?
-    public let customData: [String: String]
-    /// In the order the push configured them.
-    public let actions: [InboxAction]
-    /// Server send time, from the push's `_k.timestamp`. Always present: a push without a valid timestamp
-    /// is not captured to the inbox.
+    /// Server send time, from the push's `_k.timestamp`, and the sort key. Always present: a push without a
+    /// valid timestamp is not captured to the inbox.
     public let sentAt: Date
-    /// When this device captured the push.
-    public let receivedAt: Date
-    public let badge: InboxBadge?
     public let delivery: InboxMessageDelivery
     public let state: InboxMessageState
     /// Every entry of the push's `_k` except the device token, values as strings: a boolean is `"1"` or

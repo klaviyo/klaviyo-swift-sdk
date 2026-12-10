@@ -30,7 +30,11 @@ struct InboxCaptureTests {
         #expect(result == .captured)
         #expect(sink.records.count == 1)
         #expect(sink.records.first?.attribution.transmissionID == InboxPayloadFixtures.transmissionID)
-        #expect(sink.records.first?.receivedAt == now)
+        if case let .push(push)? = sink.records.first?.content {
+            #expect(push.receivedAt == now)
+        } else {
+            Issue.record("expected a push")
+        }
     }
 
     @Test(arguments: ["true", "1", #""true""#, #""TRUE""#, #""TrUe""#, #"" true ""#, #""1""#, #"" 1 ""#])

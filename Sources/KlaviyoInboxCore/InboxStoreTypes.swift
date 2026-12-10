@@ -7,29 +7,38 @@
 
 import Foundation
 
-/// A stored inbox message: the normalized record plus the local state the store owns.
+/// How a stored message reached the inbox, as the raw strings the `delivery` column holds. The public
+/// `InboxMessageDelivery` builds its values from these, so the two cannot drift apart.
+package enum InboxDelivery {
+    /// Captured on this device from a delivered push.
+    package static let captured = "captured"
+    package static let server = "server"
+    package static let external = "external"
+}
+
+/// A stored inbox message: the record plus the local state the store owns.
 package struct StoredInboxMessage: Equatable {
     /// The push's `tm`.
     package var id: String
     package var record: InboxRecord
     package var isRead: Bool
     package var isArchived: Bool
-    /// When the message was sent: the push's `_k.timestamp`.
-    package var sentAt: Date
-    /// When this device first stored the message. Set once; read, archive and update never change it.
-    package var receivedAt: Date
+    /// Where the message came from, as stored: one of ``InboxDelivery``'s values.
+    package var delivery: String
     /// When the message last changed (read or archive) on this device. Nil if it never has; a capture does not set it.
     package var updatedAt: Date?
     /// When the message expires. Nil means it does not, which is always the case for a captured push.
     package var expiresAt: Date?
+
+    /// When the message was sent: the push's `_k.timestamp`.
+    package var sentAt: Date { record.sentAt }
 
     package init(
         id: String,
         record: InboxRecord,
         isRead: Bool,
         isArchived: Bool,
-        sentAt: Date,
-        receivedAt: Date,
+        delivery: String,
         updatedAt: Date? = nil,
         expiresAt: Date? = nil
     ) {
@@ -37,8 +46,7 @@ package struct StoredInboxMessage: Equatable {
         self.record = record
         self.isRead = isRead
         self.isArchived = isArchived
-        self.sentAt = sentAt
-        self.receivedAt = receivedAt
+        self.delivery = delivery
         self.updatedAt = updatedAt
         self.expiresAt = expiresAt
     }

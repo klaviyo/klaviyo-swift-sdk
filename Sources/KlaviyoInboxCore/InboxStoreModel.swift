@@ -15,10 +15,18 @@ package enum InboxStoreModel {
     package enum Key {
         package static let companyID = "companyID"
         package static let transmissionID = "transmissionID"
-        /// When the message was sent; the push's send time, else the time it was received. Orders the inbox.
+        /// The raw type string as sent. A message the SDK has no case for keeps it, so nothing is rewritten
+        /// when the SDK learns a type.
+        package static let type = "type"
+        package static let title = "title"
+        package static let body = "body"
+        package static let thumbnailURL = "thumbnailURL"
+        /// The default destination, encoded.
+        package static let defaultDestination = "defaultDestination"
+        /// When the message was sent: the push's send time. Orders the inbox.
         package static let sentAt = "sentAt"
-        /// When this device first stored the message. Set once at insert and never changed.
-        package static let receivedAt = "receivedAt"
+        /// Where the message came from (`captured`, `server`, `external`).
+        package static let delivery = "delivery"
         package static let isRead = "isRead"
         package static let isArchived = "isArchived"
         /// When the message last changed (read or archive). Nil until it first does; a capture does not set it.
@@ -26,8 +34,12 @@ package enum InboxStoreModel {
         /// When the message expires. Nil means it does not. A captured push has none, so only a message
         /// stored from the server will carry one.
         package static let expiresAt = "expiresAt"
-
-        package static let payload = "payload"
+        /// Every `_k` entry as a JSON object of strings.
+        package static let attribution = "attribution"
+        /// The push's full `_k` as JSON with the device token removed. Click events read it.
+        package static let metadata = "metadata"
+        /// The content, encoded by type.
+        package static let content = "content"
     }
 
     package static let current: NSManagedObjectModel = makeCurrent()
@@ -44,13 +56,20 @@ package enum InboxStoreModel {
         let attributes = [
             attribute(Key.companyID, .stringAttributeType),
             attribute(Key.transmissionID, .stringAttributeType),
+            attribute(Key.type, .stringAttributeType),
+            attribute(Key.title, .stringAttributeType, optional: true),
+            attribute(Key.body, .stringAttributeType, optional: true),
+            attribute(Key.thumbnailURL, .stringAttributeType, optional: true),
+            attribute(Key.defaultDestination, .binaryDataAttributeType),
             attribute(Key.sentAt, .dateAttributeType),
-            attribute(Key.receivedAt, .dateAttributeType),
+            attribute(Key.delivery, .stringAttributeType),
             attribute(Key.isRead, .booleanAttributeType, defaultValue: false),
             attribute(Key.isArchived, .booleanAttributeType, defaultValue: false),
             attribute(Key.updatedAt, .dateAttributeType, optional: true),
             attribute(Key.expiresAt, .dateAttributeType, optional: true),
-            attribute(Key.payload, .binaryDataAttributeType)
+            attribute(Key.attribution, .binaryDataAttributeType),
+            attribute(Key.metadata, .binaryDataAttributeType),
+            attribute(Key.content, .binaryDataAttributeType)
         ]
         entity.properties = attributes
         entity.uniquenessConstraints = [[Key.transmissionID]]

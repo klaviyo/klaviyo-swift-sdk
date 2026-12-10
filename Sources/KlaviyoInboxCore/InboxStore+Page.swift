@@ -40,8 +40,9 @@ extension InboxStore {
     /// applied by the fetch, so a page is always `limit` matching messages when that many exist, and the
     /// cursor it returns continues the same filtered walk.
     ///
-    /// A stored row that cannot be decoded, such as one written by an older `InboxRecord`, is skipped and
-    /// logged, so it cannot keep the rest of the inbox from loading. The page can then hold fewer than
+    /// A stored row whose envelope cannot be read, such as a default destination that no longer decodes, is
+    /// skipped and logged, so it cannot keep the rest of the inbox from loading. An unreadable content blob
+    /// is different: the row stays and reads with capture defaults. The page can then hold fewer than
     /// `limit` messages while `next` is still set.
     package func page(
         companyID: String,
