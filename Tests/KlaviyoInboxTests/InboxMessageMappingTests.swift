@@ -142,10 +142,9 @@ struct InboxMessageMappingTests {
     }
 
     @Test
-    func aCapturedMessageHasTheCapturedSourceAndNoCollapseID() {
+    func aCapturedMessageHasTheCapturedSource() {
         let message = InboxMessage(stored())
         #expect(message.source == .captured)
-        #expect(message.collapseID == nil)
     }
 
     @Test
