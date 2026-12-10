@@ -125,7 +125,7 @@ extension MobileInbox {
     ///   the SDK is not initialized yet.
     /// - Throws: ``InboxError/storageFailure`` when the store could not complete the change.
     @discardableResult
-    public func setMessageState(_ state: InboxMessageState, for id: String) async throws -> Bool {
+    public func setMessageState(_ state: InboxMessageStateChange, for id: String) async throws -> Bool {
         guard let companyID = companyID() else { return false }
         do {
             try await beforeAccess()
@@ -169,7 +169,7 @@ extension MobileInbox {
     /// - Throws: ``InboxError/storageFailure`` when the store couldn't complete the change.
     @discardableResult
     public func setMessageState(
-        _ state: InboxMessageState,
+        _ state: InboxMessageStateChange,
         matching filter: InboxFilter
     ) async throws -> Int {
         guard let companyID = companyID() else { return 0 }
@@ -206,7 +206,7 @@ extension MobileInbox {
     ///   isn't initialized yet.
     /// - Throws: ``InboxError/storageFailure`` when the store couldn't complete the change.
     @discardableResult
-    public func setMessageState(_ state: InboxMessageState, for ids: [String]) async throws -> Int {
+    public func setMessageState(_ state: InboxMessageStateChange, for ids: [String]) async throws -> Int {
         guard !ids.isEmpty, let companyID = companyID() else { return 0 }
         do {
             try await beforeAccess()
@@ -241,7 +241,7 @@ extension MobileInbox {
 }
 
 /// A local state a message can be put into.
-public enum InboxMessageState: Hashable, Sendable {
+public enum InboxMessageStateChange: Hashable, Sendable {
     case read
     case unread
     case archived
@@ -354,7 +354,7 @@ public struct InboxPage: Hashable, Sendable {
     public let nextCursor: InboxCursor?
 }
 
-extension InboxMessageState {
+extension InboxMessageStateChange {
     /// The stored field this state sets, and the value it sets it to.
     fileprivate var stateChange: (field: InboxStateField, value: Bool) {
         switch self {
