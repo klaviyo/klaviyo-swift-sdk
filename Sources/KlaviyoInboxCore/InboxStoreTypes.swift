@@ -28,7 +28,7 @@ package struct StoredInboxMessage: Equatable {
     /// When the message last changed (read or archive) on this device. Nil if it never has; a capture does not set it.
     package var updatedAt: Date?
     /// When the message expires, or nil if it never does. A captured push has one only when it carried a valid
-    /// `expires_at`; the purge that acts on it is a separate change.
+    /// `expires_at`
     package var expiresAt: Date?
 
     /// When the message was sent: the push's `_k.timestamp`.
