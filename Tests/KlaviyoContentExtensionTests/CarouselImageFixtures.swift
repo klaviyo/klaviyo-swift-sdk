@@ -4,7 +4,33 @@
 
 import ImageIO
 import UIKit
-import XCTest
+
+#if canImport(Testing)
+import Testing
+
+/// Temp files for one test. Swift Testing makes a new suite instance per test, so holding one of these as a
+/// stored property removes its files when the test's suite instance is released.
+final class TemporaryFiles {
+    private let lock = NSLock()
+    private var urls: [URL] = []
+
+    /// A fresh temp URL with `pathExtension`, removed when this object is released.
+    func makeURL(extension pathExtension: String) -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("carousel-image-\(UUID())")
+            .appendingPathExtension(pathExtension)
+        lock.lock()
+        urls.append(url)
+        lock.unlock()
+        return url
+    }
+
+    deinit {
+        for url in urls {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+}
 
 /// Generated image files and pixel sampling for the carousel image tests.
 enum CarouselImageFixtures {
@@ -28,28 +54,28 @@ enum CarouselImageFixtures {
         }
     }
 
-    /// Writes `image` to a temp PNG file and removes it when `testCase` finishes.
-    static func pngFile(_ image: UIImage, testCase: XCTestCase) throws -> URL {
-        let url = temporaryURL(extension: "png", testCase: testCase)
-        try XCTUnwrap(image.pngData()).write(to: url)
+    /// Writes `image` to a temp PNG file, removed when `files` is released.
+    static func pngFile(_ image: UIImage, files: TemporaryFiles) throws -> URL {
+        let url = files.makeURL(extension: "png")
+        try #require(image.pngData()).write(to: url)
         return url
     }
 
-    /// Writes a solid green image `size` pixels to a temp PNG file, removed when `testCase` finishes.
-    static func solidFile(size: CGSize, testCase: XCTestCase) throws -> URL {
-        try pngFile(image(size: size, background: .green), testCase: testCase)
+    /// Writes a solid green image `size` pixels to a temp PNG file, removed when `files` is released.
+    static func solidFile(size: CGSize, files: TemporaryFiles) throws -> URL {
+        try pngFile(image(size: size, background: .green), files: files)
     }
 
-    /// Writes `image` to a temp JPEG file tagged with an EXIF `orientation`, and removes it when `testCase`
-    /// finishes. The pixels are stored as drawn; viewers rotate them by `orientation`.
+    /// Writes `image` to a temp JPEG file tagged with an EXIF `orientation`, and removes it when `files` is
+    /// released. The pixels are stored as drawn; viewers rotate them by `orientation`.
     static func jpegFile(
         _ image: UIImage,
         orientation: CGImagePropertyOrientation,
-        testCase: XCTestCase
+        files: TemporaryFiles
     ) throws -> URL {
-        let url = temporaryURL(extension: "jpg", testCase: testCase)
-        let cgImage = try XCTUnwrap(image.cgImage)
-        let destination = try XCTUnwrap(
+        let url = files.makeURL(extension: "jpg")
+        let cgImage = try #require(image.cgImage)
+        let destination = try #require(
             CGImageDestinationCreateWithURL(url as CFURL, "public.jpeg" as CFString, 1, nil)
         )
         let properties = [
@@ -57,13 +83,13 @@ enum CarouselImageFixtures {
             kCGImageDestinationLossyCompressionQuality: 1.0
         ] as CFDictionary
         CGImageDestinationAddImage(destination, cgImage, properties)
-        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        #expect(CGImageDestinationFinalize(destination))
         return url
     }
 
-    /// Writes bytes that aren't an image to a temp file, removed when `testCase` finishes.
-    static func nonImageFile(testCase: XCTestCase) throws -> URL {
-        let url = temporaryURL(extension: "jpg", testCase: testCase)
+    /// Writes bytes that aren't an image to a temp file, removed when `files` is released.
+    static func nonImageFile(files: TemporaryFiles) throws -> URL {
+        let url = files.makeURL(extension: "jpg")
         try Data("not an image".utf8).write(to: url)
         return url
     }
@@ -76,9 +102,9 @@ enum CarouselImageFixtures {
 
     /// The colour of the pixel at `point` (top-left origin).
     static func pixel(of image: UIImage, at point: CGPoint) throws -> Pixel {
-        let cgImage = try XCTUnwrap(image.cgImage)
+        let cgImage = try #require(image.cgImage)
         var pixel = [UInt8](repeating: 0, count: 4)
-        let context = try XCTUnwrap(CGContext(
+        let context = try #require(CGContext(
             data: &pixel,
             width: 1,
             height: 1,
@@ -101,21 +127,13 @@ enum CarouselImageFixtures {
         _ image: UIImage,
         at point: CGPoint,
         isGreen: Bool,
-        file: StaticString = #filePath,
-        line: UInt = #line
+        sourceLocation: SourceLocation = #_sourceLocation
     ) throws {
         let color = try pixel(of: image, at: point)
         let dominant = isGreen ? color.green : color.red
         let other = isGreen ? color.red : color.green
-        XCTAssertGreaterThan(dominant, 0.7, "pixel \(point) is \(color)", file: file, line: line)
-        XCTAssertLessThan(other, 0.3, "pixel \(point) is \(color)", file: file, line: line)
-    }
-
-    private static func temporaryURL(extension pathExtension: String, testCase: XCTestCase) -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("carousel-image-\(UUID())")
-            .appendingPathExtension(pathExtension)
-        testCase.addTeardownBlock { try? FileManager.default.removeItem(at: url) }
-        return url
+        #expect(dominant > 0.7, "pixel \(point) is \(color)", sourceLocation: sourceLocation)
+        #expect(other < 0.3, "pixel \(point) is \(color)", sourceLocation: sourceLocation)
     }
 }
+#endif
