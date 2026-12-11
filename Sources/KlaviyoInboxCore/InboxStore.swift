@@ -80,8 +80,10 @@ package final class InboxStore: InboxCapturing, @unchecked Sendable {
                 )
                 // Only a fresh insert can push the company over the limit; a replay never deletes. The message
                 // is already saved, so a failed trim must not report the capture as failed: the next
-                // capture trims everything beyond the limit.
+                // capture trims everything beyond the limit. Expired messages go first, so they never count
+                // against the limit. A push that arrives already expired is removed here too.
                 if result == .captured {
+                    self.purgeExpiredQuietly(at: self.now(), in: context)
                     do {
                         try Self.trim(companyID: companyID, keeping: self.maxMessages, in: context)
                     } catch {
@@ -155,10 +157,15 @@ package final class InboxStore: InboxCapturing, @unchecked Sendable {
     // MARK: - Read
 
     package func message(id: String) async throws -> StoredInboxMessage? {
-        try await perform { context in
+        let current = now()
+        return try await perform { context in
             defer { context.reset() }
+            self.purgeExpiredQuietly(at: current, in: context)
             let request = NSFetchRequest<NSManagedObject>(entityName: InboxStoreModel.entityName)
-            request.predicate = NSPredicate(format: "%K == %@", InboxStoreModel.Key.transmissionID, id)
+            request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                NSPredicate(format: "%K == %@", InboxStoreModel.Key.transmissionID, id),
+                Self.notExpired(at: current)
+            ])
             request.fetchLimit = 1
             guard let object = try context.fetch(request).first else { return nil }
             return try Self.storedMessage(from: object)
@@ -247,15 +254,20 @@ package final class InboxStore: InboxCapturing, @unchecked Sendable {
         return try await withCheckedThrowingContinuation { continuation in
             stack.context.perform {
                 continuation.resume(with: Result {
-                    try self.loadIfNeeded(stack)
+                    // The purge runs when the store opens, in this process and in the Notification Service
+                    // Extension alike, on the same queue and ahead of the caller's own work.
+                    if try self.loadIfNeeded(stack) {
+                        self.purgeExpiredQuietly(at: self.now(), in: stack.context)
+                    }
                     return try work(stack.context)
                 })
             }
         }
     }
 
-    private func loadIfNeeded(_ stack: Stack) throws {
-        guard !stack.isLoaded else { return }
+    /// Opens the persistent store if it is not open yet. Returns whether this call opened it.
+    private func loadIfNeeded(_ stack: Stack) throws -> Bool {
+        guard !stack.isLoaded else { return false }
         guard let directory = appGroup.inboxDirectory() else {
             if #available(iOS 14.0, *) {
                 Logger.mobileInboxStore.error("App Group container unavailable; the Inbox store cannot be opened.")
@@ -265,5 +277,6 @@ package final class InboxStore: InboxCapturing, @unchecked Sendable {
         let opener = InboxStoreOpener()
         try opener.open(stack.coordinator, at: directory.appendingPathComponent(Self.storeFileName))
         stack.isLoaded = true
+        return true
     }
 }

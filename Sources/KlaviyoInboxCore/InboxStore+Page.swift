@@ -55,11 +55,13 @@ extension InboxStore {
         types: InboxTypeScope? = nil
     ) async throws -> InboxStorePage {
         guard limit > 0, !types.matchesNothing else { return InboxStorePage(messages: [], next: nil) }
+        let current = now()
         return try await perform { context in
             defer { context.reset() }
+            self.purgeExpiredQuietly(at: current, in: context)
             typealias Key = InboxStoreModel.Key
             let request = NSFetchRequest<NSManagedObject>(entityName: InboxStoreModel.entityName)
-            var predicates = [NSPredicate(format: "%K == %@", Key.companyID, companyID)]
+            var predicates = [NSPredicate(format: "%K == %@", Key.companyID, companyID), Self.notExpired(at: current)]
             if let after {
                 predicates.append(NSPredicate(
                     format: "%K < %@ OR (%K == %@ AND %K < %@)",
@@ -97,10 +99,13 @@ extension InboxStore {
     /// narrowed to `types` (nil counts every type). Counted by the store, so no message is loaded to answer.
     package func unreadCount(companyID: String, types: InboxTypeScope? = nil) async throws -> Int {
         guard !types.matchesNothing else { return 0 }
+        let current = now()
         return try await perform { context in
             defer { context.reset() }
+            self.purgeExpiredQuietly(at: current, in: context)
             let request = NSFetchRequest<NSManagedObject>(entityName: InboxStoreModel.entityName)
             var predicates = [
+                Self.notExpired(at: current),
                 NSPredicate(format: "%K == %@", InboxStoreModel.Key.companyID, companyID),
                 NSPredicate(format: "%K == %@", InboxStoreModel.Key.isRead, NSNumber(value: false)),
                 NSPredicate(format: "%K == %@", InboxStoreModel.Key.isArchived, NSNumber(value: false))

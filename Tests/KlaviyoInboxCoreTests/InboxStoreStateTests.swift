@@ -34,10 +34,23 @@ struct InboxStoreStateTests {
     private let firstChange = InboxStoreFixtures.baseDate.addingTimeInterval(100)
     private let secondChange = InboxStoreFixtures.baseDate.addingTimeInterval(200)
 
-    /// A clock that returns each of `dates` in turn, then the last one again.
+    /// A clock that returns each of `dates` in turn, then the last one again. It counts reads, so only use it
+    /// where the store reads the clock for the change alone; a test with a read in between uses `Time`.
     private func clock(_ dates: Date...) -> @Sendable () -> Date {
         let remaining = LockedBox(dates)
         return { remaining.withValue { $0.count > 1 ? $0.removeFirst() : $0[0] } }
+    }
+
+    /// A clock a test moves by hand, so it does not depend on how often the store reads it. Reads, the open
+    /// purge and the not-expired check all read the clock too.
+    private final class Time: @unchecked Sendable {
+        private let box: LockedBox<Date>
+
+        init(_ date: Date) { box = LockedBox(date) }
+
+        var now: @Sendable () -> Date { { [box] in box.withValue { $0 } } }
+
+        func set(_ date: Date) { box.withValue { $0 = date } }
     }
 
     private func makeStoreWithMessage(
@@ -51,8 +64,10 @@ struct InboxStoreStateTests {
 
     @Test
     func receivedAtNeverChangesWhenAMessageIsReadArchivedOrReplayed() async throws {
-        let store = await makeStoreWithMessage(now: clock(firstChange, secondChange))
+        let time = Time(firstChange)
+        let store = await makeStoreWithMessage(now: time.now)
         _ = try await store.setRead(true, id: "tm-1", companyID: company)
+        time.set(secondChange)
         _ = try await store.setArchived(true, id: "tm-1", companyID: company)
         _ = await store.capture(InboxStoreFixtures.record(tm: "tm-1"), companyID: company)
         let message = try await store.message(id: "tm-1")
@@ -131,9 +146,11 @@ struct InboxStoreStateTests {
 
     @Test
     func eachChangeRestampsUpdatedAt() async throws {
-        let store = await makeStoreWithMessage(now: clock(firstChange, secondChange))
+        let time = Time(firstChange)
+        let store = await makeStoreWithMessage(now: time.now)
         try await store.setRead(true, id: "tm-1", companyID: company)
         let afterRead = try await store.message(id: "tm-1")
+        time.set(secondChange)
         try await store.setArchived(true, id: "tm-1", companyID: company)
         let afterArchive = try await store.message(id: "tm-1")
         #expect(afterRead?.updatedAt == firstChange)
@@ -142,8 +159,10 @@ struct InboxStoreStateTests {
 
     @Test
     func changingReadBackStampsAgain() async throws {
-        let store = await makeStoreWithMessage(now: clock(firstChange, secondChange))
+        let time = Time(firstChange)
+        let store = await makeStoreWithMessage(now: time.now)
         try await store.setRead(true, id: "tm-1", companyID: company)
+        time.set(secondChange)
         try await store.setRead(false, id: "tm-1", companyID: company)
         let message = try await store.message(id: "tm-1")
         #expect(message?.updatedAt == secondChange)
@@ -151,8 +170,10 @@ struct InboxStoreStateTests {
 
     @Test
     func aNoOpChangeLeavesUpdatedAtAlone() async throws {
-        let store = await makeStoreWithMessage(now: clock(firstChange, secondChange))
+        let time = Time(firstChange)
+        let store = await makeStoreWithMessage(now: time.now)
         try await store.setRead(true, id: "tm-1", companyID: company)
+        time.set(secondChange)
         let repeated = try await store.setRead(true, id: "tm-1", companyID: company)
         let message = try await store.message(id: "tm-1")
         #expect(repeated == .unchanged)
@@ -202,7 +223,7 @@ struct InboxStoreStateTests {
         let store = await makeStoreWithMessage()
         let changed = try await store.perform { context in
             defer { context.reset() }
-            let fetched = try InboxStore.message(id: "tm-1", companyID: company, in: context)
+            let fetched = try InboxStore.message(id: "tm-1", companyID: company, at: InboxStoreFixtures.baseDate, in: context)
             let object = try #require(fetched)
             let changed = object.setState(true, for: .read, at: InboxStoreFixtures.baseDate)
             context.rollback()
@@ -219,7 +240,7 @@ struct InboxStoreStateTests {
         let date = InboxStoreFixtures.baseDate
         let results = try await store.perform { context in
             defer { context.reset() }
-            let fetched = try InboxStore.message(id: "tm-1", companyID: company, in: context)
+            let fetched = try InboxStore.message(id: "tm-1", companyID: company, at: InboxStoreFixtures.baseDate, in: context)
             let object = try #require(fetched)
             let noOp = object.setState(false, for: .archived, at: date)
             let afterNoOp = object.value(forKey: InboxStoreModel.Key.updatedAt) as? Date
