@@ -66,7 +66,9 @@ extension InboxStore {
         let changedAt = now()
         let update = try await perform { context -> InboxStateUpdate in
             defer { context.reset() }
-            guard let object = try Self.message(id: id, companyID: companyID, in: context) else { return .missing }
+            guard let object = try Self.message(id: id, companyID: companyID, at: changedAt, in: context) else {
+                return .missing
+            }
             guard object.setState(value, for: field, at: changedAt) else { return .unchanged }
             try context.save()
             return .changed
@@ -97,7 +99,8 @@ extension InboxStore {
             typealias Key = InboxStoreModel.Key
             var predicates = [
                 NSPredicate(format: "%K == %@", Key.companyID, companyID),
-                NSPredicate(format: "%K != %@", field.key, NSNumber(value: value))
+                NSPredicate(format: "%K != %@", field.key, NSNumber(value: value)),
+                Self.notExpired(at: changedAt)
             ]
             if let isRead {
                 predicates.append(NSPredicate(format: "%K == %@", Key.isRead, NSNumber(value: isRead)))
@@ -146,7 +149,8 @@ extension InboxStore {
                     matching: [
                         NSPredicate(format: "%K == %@", Key.companyID, companyID),
                         NSPredicate(format: "%K IN %@", Key.transmissionID, chunk),
-                        NSPredicate(format: "%K != %@", field.key, NSNumber(value: value))
+                        NSPredicate(format: "%K != %@", field.key, NSNumber(value: value)),
+                        Self.notExpired(at: changedAt)
                     ],
                     at: changedAt,
                     in: context
@@ -207,21 +211,30 @@ extension InboxStore {
 
     /// The company's message with `id`, or nil when the company has none.
     package func message(id: String, companyID: String) async throws -> StoredInboxMessage? {
-        try await perform { context in
+        let current = now()
+        return try await perform { context in
             defer { context.reset() }
-            guard let object = try Self.message(id: id, companyID: companyID, in: context) else { return nil }
+            self.purgeExpiredQuietly(at: current, in: context)
+            guard let object = try Self.message(id: id, companyID: companyID, at: current, in: context) else {
+                return nil
+            }
             return try Self.storedMessage(from: object)
         }
     }
 
-    /// The managed object for a company's message, or nil if there is none.
-    static func message(id: String, companyID: String, in context: NSManagedObjectContext) throws -> NSManagedObject? {
+    /// The managed object for a company's message, or nil if there is none or it has expired at `date`.
+    static func message(
+        id: String,
+        companyID: String,
+        at date: Date,
+        in context: NSManagedObjectContext
+    ) throws -> NSManagedObject? {
         typealias Key = InboxStoreModel.Key
         let request = NSFetchRequest<NSManagedObject>(entityName: InboxStoreModel.entityName)
-        request.predicate = NSPredicate(
-            format: "%K == %@ AND %K == %@",
-            Key.transmissionID, id, Key.companyID, companyID
-        )
+        request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            NSPredicate(format: "%K == %@ AND %K == %@", Key.transmissionID, id, Key.companyID, companyID),
+            notExpired(at: date)
+        ])
         request.fetchLimit = 1
         return try context.fetch(request).first
     }

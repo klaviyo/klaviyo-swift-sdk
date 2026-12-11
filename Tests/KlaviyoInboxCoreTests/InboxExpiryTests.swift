@@ -93,19 +93,22 @@ struct InboxExpiryTests {
     // MARK: Storage
 
     @Test
-    func aPushThatArrivesAlreadyExpiredIsStillCaptured() async throws {
+    func aPushThatArrivesAlreadyExpiredIsCapturedButNeverReturned() async throws {
         let record = try #require(parse(#""2020-01-01T00:00:00Z""#))
-        let store = InboxStoreFixtures.store(appGroup: InboxStoreFixtures.temporaryAppGroup())
+        let store = InboxStoreFixtures.store(appGroup: InboxStoreFixtures.temporaryAppGroup(), now: { received })
         let result = await store.capture(record, companyID: InboxPayloadFixtures.companyID)
         #expect(result == .captured)
         let message = try await store.message(id: InboxPayloadFixtures.transmissionID)
-        let stored = try #require(message)
-        #expect(stored.expiresAt == record.expiresAt)
+        #expect(message == nil)
     }
 
     @Test
     func expiresAtRoundTripsThroughTheStore() async throws {
-        let store = InboxStoreFixtures.store(appGroup: InboxStoreFixtures.temporaryAppGroup())
+        // Before `sample`, so neither message has expired when it is read back.
+        let store = InboxStoreFixtures.store(
+            appGroup: InboxStoreFixtures.temporaryAppGroup(),
+            now: { Date(timeIntervalSince1970: 1_790_000_000) }
+        )
         var withExpiry = InboxStoreFixtures.record(tm: "tm-1")
         withExpiry.expiresAt = sample
         let withoutExpiry = InboxStoreFixtures.record(tm: "tm-2")

@@ -32,7 +32,8 @@ package enum InboxStoreModel {
         /// When the message last changed (read or archive). Nil until it first does; a capture does not set it.
         package static let updatedAt = "updatedAt"
         /// When the message expires. Nil means it does not. A captured push has one only when it carried a
-        /// valid `expires_at`, stored as sent.
+        /// valid `expires_at`, stored as sent. A message whose expiry is at or before now is purged, and every
+        /// read leaves it out.
         package static let expiresAt = "expiresAt"
         /// Every `_k` entry as a JSON object of strings.
         package static let attribution = "attribution"
