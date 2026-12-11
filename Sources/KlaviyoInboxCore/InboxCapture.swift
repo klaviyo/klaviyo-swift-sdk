@@ -88,6 +88,13 @@ package struct InboxCapture {
 
     /// The record to store, or `nil` when the push is not eligible for the Inbox. Each skip logs at
     /// the point it is decided.
+    ///
+    /// A push is captured only when all of these hold, in this order. They are documented behavior, not
+    /// incidental checks:
+    /// 1. `send_to_inbox` is `true` or `1` (a Boolean, a number or a string).
+    /// 2. The user has allowed notifications.
+    /// 3. `_k.tm`, `_k.c` and `_k.timestamp` are usable.
+    /// 4. The push has a title, a body or both.
     private func captureCandidate(from userInfo: [AnyHashable: Any]) async -> InboxRecord? {
         guard InboxPayloadParser.sendsToInbox(userInfo) else {
             if InboxPayloadParser.hasKlaviyoMetadata(userInfo), #available(iOS 14.0, *) {
@@ -104,7 +111,7 @@ package struct InboxCapture {
         guard let record = InboxPayloadParser.parse(userInfo: userInfo, receivedAt: now()) else {
             if InboxPayloadParser.hasKlaviyoMetadata(userInfo), #available(iOS 14.0, *) {
                 Logger.mobileInboxCapture.warning(
-                    "Klaviyo push has no usable _k.tm, _k.c or _k.timestamp; not captured to Mobile Inbox."
+                    "Klaviyo push lacks a usable _k.tm/_k.c/_k.timestamp or a title/body; not captured to Mobile Inbox."
                 )
             }
             return nil

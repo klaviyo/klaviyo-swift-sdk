@@ -59,9 +59,19 @@ package enum InboxPayloadFixtures {
         return object
     }
 
-    /// A Klaviyo payload with only `tm`, `c` and `timestamp` and `send_to_inbox: true`, plus extra
-    /// top-level JSON members (for example `"url": "x"`).
+    /// A body for payloads that need to be storable but don't care what it says.
+    private static let defaultText = #""aps": {"alert": {"title": "Title", "body": "Body"}}"#
+
+    /// A Klaviyo payload with `tm`, `c`, `timestamp`, `send_to_inbox: true` and a default title and body,
+    /// plus extra top-level JSON members (for example `"url": "x"`). A push needs text to be stored, so
+    /// the default is dropped when `members` brings its own `aps`. Use `minimalWithoutText` for no text.
     package static func minimal(_ members: String = "") -> String {
+        let withText = members.contains(#""aps""#) ? members : [defaultText, members].filter { !$0.isEmpty }.joined(separator: ", ")
+        return minimalWithoutText(withText)
+    }
+
+    /// Like `minimal`, but with no title and no body unless `members` adds them.
+    package static func minimalWithoutText(_ members: String = "") -> String {
         let extra = members.isEmpty ? "" : ", \(members)"
         let metadata = #""tm": "\#(transmissionID)", "c": "\#(companyID)", "timestamp": "\#(timestamp)""#
         return #"{"body": {"_k": {\#(metadata)}}, "send_to_inbox": true\#(extra)}"#
@@ -72,6 +82,6 @@ package enum InboxPayloadFixtures {
     package static func minimal(sendToInbox: String?) -> String {
         let metadata = #""tm": "\#(transmissionID)", "c": "\#(companyID)", "timestamp": "\#(timestamp)""#
         let flag = sendToInbox.map { #", "send_to_inbox": \#($0)"# } ?? ""
-        return #"{"body": {"_k": {\#(metadata)}}\#(flag)}"#
+        return #"{"body": {"_k": {\#(metadata)}}, \#(defaultText)\#(flag)}"#
     }
 }
