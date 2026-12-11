@@ -148,8 +148,8 @@ public struct InboxMessage: Hashable, Sendable {
     /// Every entry of the push's `_k` except the device token, values as strings: a boolean is `"1"` or
     /// `"0"`, a number its text, a nested value compact JSON with sorted keys, and null is dropped.
     public let attribution: [String: String]
-    /// When the message expires, or nil if it never does. Nothing sets it on a captured push and nothing
-    /// hides a message by it. Not visible to the host.
+    /// When the message expires, or nil if it never does. Capture sets it from the push's
+    /// `expires_at`. Not visible to the host.
     let expiresAt: Date?
     /// The push's full `_k` as JSON, with the device push token removed. Click events draw their
     /// attribution fields from it. Not part of the public API.

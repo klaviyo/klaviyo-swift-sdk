@@ -32,6 +32,7 @@ package enum InboxPayloadParser {
         static let badgeValue = "badge_value"
         static let notificationCount = "notification_count"
         static let sendToInbox = "send_to_inbox"
+        static let expiresAt = "expires_at"
     }
 
     /// Whether the payload opts in to the Inbox with a top-level `send_to_inbox` of `true` or `1`, as a
@@ -96,6 +97,7 @@ package enum InboxPayloadParser {
             thumbnailURL: thumbnailURL(mediaURL, mediaType: mediaType),
             defaultDestination: defaultDestination(from: payload),
             sentAt: sentAt,
+            expiresAt: expiresAt(payload: payload),
             content: .push(content)
         )
     }
@@ -115,6 +117,18 @@ package enum InboxPayloadParser {
         "jpg", "jpeg", "png", "gif", "webp",
         "image/jpeg", "image/png", "image/gif", "image/webp"
     ]
+
+    /// The push's top-level `expires_at`, an ISO 8601 string with an offset such as
+    /// `"2026-12-24T14:59:11+00:00"`, read with the same parser as `_k.timestamp`. There is no arithmetic and
+    /// the send time plays no part.
+    ///
+    /// `nil` for a push without a valid one: the key is absent, empty, not a string, or not a date (a date
+    /// with no offset is not one). The push is captured as usual: a bad value never blocks capture. A value
+    /// already in the past is returned as it is; a later purge removes the message.
+    package static func expiresAt(payload: [String: Any]) -> Date? {
+        guard let string = payload[Key.expiresAt] as? String else { return nil }
+        return InboxPayload.date(string)
+    }
 
     // MARK: - Private
 
