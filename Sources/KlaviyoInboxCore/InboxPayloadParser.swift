@@ -72,9 +72,18 @@ package enum InboxPayloadParser {
         let aps = PayloadValue.dictionary(payload[Key.aps])
         let alert = alertText(from: aps)
         guard alert.title != nil || alert.body != nil else { return nil }
+
         let mediaURL = InboxPayload.string(payload[Key.richMedia]).flatMap { URL(string: $0) }
         let mediaType = InboxPayload.string(payload[Key.richMediaType])
-
+        let content = InboxPushContent(
+            title: alert.title,
+            body: alert.body,
+            media: mediaURL.map { InboxRecordMedia(url: $0, type: mediaType) },
+            actions: actions(from: userInfo),
+            customData: customData(from: payload[Key.keyValuePairs]),
+            badge: badge(from: payload, aps: aps),
+            receivedAt: receivedAt
+        )
         return InboxRecord(
             attribution: InboxAttribution(
                 transmissionID: transmissionID,
@@ -86,13 +95,8 @@ package enum InboxPayloadParser {
             body: alert.body,
             thumbnailURL: thumbnailURL(mediaURL, mediaType: mediaType),
             defaultDestination: defaultDestination(from: payload),
-            mediaURL: mediaURL,
-            mediaType: mediaType,
-            customData: customData(from: payload[Key.keyValuePairs]),
-            actions: actions(from: userInfo),
             sentAt: sentAt,
-            receivedAt: receivedAt,
-            badge: badge(from: payload, aps: aps)
+            content: .push(content)
         )
     }
 

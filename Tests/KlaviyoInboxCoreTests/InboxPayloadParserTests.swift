@@ -20,6 +20,15 @@ struct InboxPayloadParserTests {
         InboxPayloadParser.parse(userInfo: InboxPayloadFixtures.userInfo(json), receivedAt: received)
     }
 
+    /// The record's push content. Everything the parser builds is a push.
+    private func push(_ record: InboxRecord) -> InboxPushContent {
+        guard case let .push(push) = record.content else {
+            Issue.record("expected push content")
+            return InboxPushContent(receivedAt: .distantPast)
+        }
+        return push
+    }
+
     private func url(_ string: String) throws -> URL {
         try #require(URL(string: string))
     }
@@ -35,11 +44,14 @@ struct InboxPayloadParserTests {
         let home = try url("myapp://home")
         #expect(record.defaultDestination == .deepLink(home))
         let image = try url("https://example.com/i.png")
-        #expect(record.mediaURL == image)
-        #expect(record.mediaType == "png")
-        #expect(record.customData == ["k1": "v1", "n": "2"])
+        let content = push(record)
+        #expect(content.media == InboxRecordMedia(url: image, type: "png"))
+        #expect(record.thumbnailURL == image)
+        #expect(content.customData == ["k1": "v1", "n": "2"])
+        #expect(content.title == "Sale")
+        #expect(content.body == "50% off")
         #expect(record.sentAt == Date(timeIntervalSince1970: 1_791_460_800))
-        #expect(record.receivedAt == received)
+        #expect(content.receivedAt == received)
     }
 
     // MARK: Company (`_k.c`)
@@ -222,25 +234,25 @@ struct InboxPayloadParserTests {
     @Test
     func mediaTypeIsNilWhenAbsentAndMediaUrlIsNilWhenAbsent() throws {
         let record = try #require(parse(InboxPayloadFixtures.minimal()))
-        #expect(record.mediaURL == nil)
-        #expect(record.mediaType == nil)
+        #expect(push(record).media == nil)
+        #expect(record.thumbnailURL == nil)
         let media = InboxPayloadFixtures.minimal(#""rich-media": "https://x.com/a.png""#)
         let withUrl = try #require(parse(media))
-        #expect(withUrl.mediaURL != nil)
-        #expect(withUrl.mediaType == nil, "no default type is invented")
+        #expect(push(withUrl).media?.url != nil)
+        #expect(push(withUrl).media?.type == nil, "no default type is invented")
     }
 
     @Test
     func customDataStringifiesNestedValuesAndDropsNulls() throws {
         let pairs = #""key_value_pairs": {"s": "v", "n": 3, "o": {"b": 1}, "l": [1, 2], "z": null}"#
         let record = try #require(parse(InboxPayloadFixtures.minimal(pairs)))
-        #expect(record.customData == ["s": "v", "n": "3", "o": #"{"b":1}"#, "l": "[1,2]"])
+        #expect(push(record).customData == ["s": "v", "n": "3", "o": #"{"b":1}"#, "l": "[1,2]"])
     }
 
     @Test
     func customDataThatIsNotADictionaryIsEmpty() throws {
         let record = try #require(parse(InboxPayloadFixtures.minimal(#""key_value_pairs": "oops""#)))
-        #expect(record.customData.isEmpty)
+        #expect(push(record).customData.isEmpty)
     }
 
     @Test
@@ -278,14 +290,14 @@ struct InboxPayloadParserTests {
     @Test
     func receivedAtComesFromTheCallerNotThePayload() throws {
         let full = try #require(parse(InboxPayloadFixtures.full))
-        #expect(full.receivedAt == received)
+        #expect(push(full).receivedAt == received)
     }
 
     // MARK: Action buttons
 
     private func actions(_ buttons: String) throws -> [InboxAction] {
         let json = #"{"aps": {"alert": "Hi"}, "body": {"_k": {"tm": "t", "c": "AbC123", "timestamp": "\#(InboxPayloadFixtures.timestamp)"}, "action_buttons": \#(buttons)}}"#
-        return try #require(parse(json)).actions
+        return try push(#require(parse(json))).actions
     }
 
     // Which buttons are valid is covered by `ActionButtonParserTests` in `KlaviyoFoundationTests`.
@@ -294,7 +306,7 @@ struct InboxPayloadParserTests {
         let record = try #require(parse(InboxPayloadFixtures.full))
         let sale = try url("myapp://sale")
         let web = try url("https://example.com")
-        #expect(record.actions == [
+        #expect(push(record).actions == [
             InboxAction(id: "a1", label: "Shop", destination: .deepLink(sale)),
             InboxAction(id: "a3", label: "Web", destination: .openUrl(web))
         ])
@@ -333,7 +345,7 @@ struct InboxPayloadParserTests {
     @Test
     func missingOrNonArrayActionButtonsMeansNoActions() throws {
         let minimal = try #require(parse(InboxPayloadFixtures.minimal()))
-        #expect(minimal.actions.isEmpty)
+        #expect(push(minimal).actions.isEmpty)
         let notAnArray = try actions(#""oops""#)
         #expect(notAnArray.isEmpty)
         let none = try actions("[]")
@@ -346,13 +358,13 @@ struct InboxPayloadParserTests {
     func fullPayloadBadge() throws {
         let record = try #require(parse(InboxPayloadFixtures.full))
         let expectedBadge = InboxBadge(apsBadge: 3, config: "set_count", value: 5, notificationCount: 7)
-        #expect(record.badge == expectedBadge)
+        #expect(push(record).badge == expectedBadge)
     }
 
     @Test
     func noBadgeKeysMeansNilBadge() throws {
         let record = try #require(parse(InboxPayloadFixtures.minimal()))
-        #expect(record.badge == nil)
+        #expect(push(record).badge == nil)
     }
 
     @Test
@@ -364,7 +376,7 @@ struct InboxPayloadParserTests {
             (#""notification_count": 2"#, InboxBadge(notificationCount: 2))
         ]
         for (members, expected) in cases {
-            let badge = try #require(parse(InboxPayloadFixtures.minimal(members))).badge
+            let badge = try push(#require(parse(InboxPayloadFixtures.minimal(members)))).badge
             #expect(badge == expected, Comment(rawValue: members))
         }
     }

@@ -69,7 +69,8 @@ struct InboxStorePageTests {
         #expect(third.next == nil)
     }
 
-    /// A row whose payload no longer decodes, such as one written before an `InboxRecord` change.
+    /// A row whose envelope can't be read, here a default destination that no longer decodes. An unreadable
+    /// content blob is different: the row stays (see `InboxStoreContentTests`).
     @Test
     func aMessageThatCannotBeReadIsSkippedAndTheRestStillPage() async throws {
         let store = makeStore()
@@ -77,7 +78,7 @@ struct InboxStorePageTests {
             await capture(store, "tm-\(index)", secondsAfterBase: TimeInterval(index))
         }
         try InboxStoreFixtures.execute(
-            "UPDATE ZINBOXMESSAGE SET ZPAYLOAD = X'00' WHERE ZTRANSMISSIONID = 'tm-4';",
+            "UPDATE ZINBOXMESSAGE SET ZDEFAULTDESTINATION = X'00' WHERE ZTRANSMISSIONID = 'tm-4';",
             in: appGroup
         )
 
@@ -97,7 +98,7 @@ struct InboxStorePageTests {
         for index in 1...3 {
             await capture(store, "tm-\(index)", secondsAfterBase: TimeInterval(index))
         }
-        try InboxStoreFixtures.execute("UPDATE ZINBOXMESSAGE SET ZPAYLOAD = X'00';", in: appGroup)
+        try InboxStoreFixtures.execute("UPDATE ZINBOXMESSAGE SET ZDEFAULTDESTINATION = X'00';", in: appGroup)
 
         let first = try await store.page(companyID: company, limit: 2, after: nil)
         #expect(first.messages.isEmpty)

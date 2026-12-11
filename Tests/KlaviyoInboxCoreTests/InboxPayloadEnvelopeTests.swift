@@ -47,15 +47,22 @@ struct InboxPayloadEnvelopeTests {
     func aNonImageTypeLeavesTheThumbnailNil(type: String) throws {
         let record = try #require(parse(InboxPayloadFixtures.minimal(media(type: type))))
         #expect(record.thumbnailURL == nil, Comment(rawValue: type))
-        #expect(record.mediaURL == URL(string: "https://example.com/a"), "full media is always kept")
-        #expect(record.mediaType == type)
+        guard case let .push(push) = record.content else {
+            Issue.record("expected push content")
+            return
+        }
+        #expect(push.media == InboxRecordMedia(url: URL(string: "https://example.com/a")!, type: type), "full media is always kept")
     }
 
     @Test
     func noRichMediaMeansNoThumbnailAndNoMedia() throws {
         let record = try #require(parse(InboxPayloadFixtures.minimal()))
         #expect(record.thumbnailURL == nil)
-        #expect(record.mediaURL == nil)
+        guard case let .push(push) = record.content else {
+            Issue.record("expected push content")
+            return
+        }
+        #expect(push.media == nil)
     }
 
     // MARK: Attribution

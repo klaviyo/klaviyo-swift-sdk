@@ -58,7 +58,7 @@ struct InboxStoreTests {
     }
 
     @Test
-    func aCapturedMessageStoresSentAtFromThePayloadAndReceivedAtFromTheCaptureClock() async throws {
+    func aCapturedMessageStoresSentAtInItsColumnAndReceivedAtInItsContent() async throws {
         let sent = Date(timeIntervalSince1970: 1_799_999_000)
         let received = Date(timeIntervalSince1970: 1_800_000_500)
         let record = InboxStoreFixtures.record(tm: "tm-1", sentAt: sent, receivedAt: received)
@@ -66,7 +66,11 @@ struct InboxStoreTests {
         let store = makeStore()
         let stored = try await store.message(id: "tm-1")
         #expect(stored?.sentAt == sent)
-        #expect(stored?.receivedAt == received)
+        guard case let .push(push)? = stored?.record.content else {
+            Issue.record("expected push content")
+            return
+        }
+        #expect(push.receivedAt == received)
     }
 
     @Test

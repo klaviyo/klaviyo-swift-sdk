@@ -55,7 +55,24 @@ package enum InboxStoreFixtures {
         guard result == SQLITE_OK else { throw SQLFailure(code: result) }
     }
 
-    /// A record with every optional field filled in, so round-trip tests exercise all of them.
+    /// The first column of the first row of a query, as text, or nil if there is none. Read from a second
+    /// connection, the way another process would.
+    package static func query(_ sql: String, in appGroup: InboxAppGroup) throws -> String? {
+        guard let directory = appGroup.inboxDirectory() else { throw SQLFailure(code: SQLITE_CANTOPEN) }
+        let path = directory.appendingPathComponent(InboxStore.storeFileName).path
+        var db: OpaquePointer?
+        defer { sqlite3_close(db) }
+        let opened = sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil)
+        guard opened == SQLITE_OK else { throw SQLFailure(code: opened) }
+        var statement: OpaquePointer?
+        defer { sqlite3_finalize(statement) }
+        let prepared = sqlite3_prepare_v2(db, sql, -1, &statement, nil)
+        guard prepared == SQLITE_OK else { throw SQLFailure(code: prepared) }
+        guard sqlite3_step(statement) == SQLITE_ROW, let text = sqlite3_column_text(statement, 0) else { return nil }
+        return String(cString: text)
+    }
+
+    /// A push record with every optional field filled in, so round-trip tests exercise all of them.
     package static func record(
         tm: String,
         sentAt: Date = baseDate,
@@ -72,17 +89,32 @@ package enum InboxStoreFixtures {
             body: "50% off",
             thumbnailURL: URL(string: "https://example.com/i.png"),
             defaultDestination: .deepLink(URL(string: "myapp://home")!),
-            mediaURL: URL(string: "https://example.com/i.png"),
-            mediaType: "png",
-            customData: ["k1": "v1"],
-            actions: [
-                InboxAction(id: "a1", label: "Shop", destination: .deepLink(URL(string: "myapp://sale")!)),
-                InboxAction(id: "a2", label: "Web", destination: .openUrl(URL(string: "https://example.com")!))
-            ],
             sentAt: sentAt,
-            receivedAt: receivedAt,
-            badge: InboxBadge(apsBadge: 3, config: "set_count", value: 5, notificationCount: 7)
+            content: .push(InboxPushContent(
+                title: "Sale (full)",
+                body: "50% off everything (full)",
+                media: InboxRecordMedia(url: URL(string: "https://example.com/i.png")!, type: "png"),
+                actions: [
+                    InboxAction(id: "a1", label: "Shop", destination: .deepLink(URL(string: "myapp://sale")!)),
+                    InboxAction(id: "a2", label: "Web", destination: .openUrl(URL(string: "https://example.com")!))
+                ],
+                customData: ["k1": "v1"],
+                badge: InboxBadge(apsBadge: 3, config: "set_count", value: 5, notificationCount: 7),
+                receivedAt: receivedAt
+            ))
         )
+    }
+
+    /// A record of a type the SDK has no case for.
+    package static func unknownRecord(
+        tm: String,
+        type: String = "coupon",
+        json: String = #"{"code":"SAVE10"}"#,
+        sentAt: Date = baseDate
+    ) -> InboxRecord {
+        var record = record(tm: tm, sentAt: sentAt)
+        record.content = .unknown(type: type, json: Data(json.utf8))
+        return record
     }
 
     /// Captures a record sent `seconds` after `baseDate`, under `companyID`.
@@ -125,11 +157,19 @@ package enum InboxStoreFixtures {
                         in: context
                     ) else { throw SQLFailure(code: SQLITE_ERROR) }
                     let object = NSManagedObject(entity: entity, insertInto: context)
-                    object.setValue(company, forKey: Key.companyID)
-                    object.setValue(transmissionID, forKey: Key.transmissionID)
-                    object.setValue(baseDate, forKey: Key.sentAt)
-                    object.setValue(baseDate, forKey: Key.receivedAt)
-                    try object.setValue(JSONEncoder().encode(record), forKey: Key.payload)
+                    // Sets only the columns `model` has, so any version of the model can be written.
+                    func set(_ value: Any?, _ key: String) {
+                        if entity.propertiesByName[key] != nil { object.setValue(value, forKey: key) }
+                    }
+                    set(company, Key.companyID)
+                    set(transmissionID, Key.transmissionID)
+                    set(baseDate, Key.sentAt)
+                    set(record.content.typeString, Key.type)
+                    set("captured", Key.delivery)
+                    try set(JSONEncoder().encode(record.defaultDestination), Key.defaultDestination)
+                    try set(JSONEncoder().encode(record.attribution.properties), Key.attribution)
+                    set(record.attribution.rawProperties, Key.metadata)
+                    try set(record.content.encoded(), Key.content)
                 }
                 try context.save()
             } catch {

@@ -67,16 +67,14 @@ package final class InboxStore: InboxCapturing, @unchecked Sendable {
 
     package func capture(_ record: InboxRecord, companyID: String) async -> InboxCaptureResult {
         do {
-            let payload = try JSONEncoder().encode(record)
-            // `record.receivedAt` is stamped from the injectable clock when the push is captured, so it is
-            // the moment the device first saw the message; a replay is a duplicate and never reaches here.
-            let receivedAt = record.receivedAt
+            // A push's `receivedAt` is stamped from the injectable clock when it is captured, so it is the
+            // moment the device first saw the message; a replay is a duplicate and never reaches here.
+            let encoded = try EncodedRecord(record)
             let result = try await perform { context in
                 defer { context.reset() }
                 let result = try Self.insert(
                     record,
-                    payload: payload,
-                    sentAt: record.sentAt,
+                    encoded: encoded,
                     companyID: companyID,
                     into: context
                 )
@@ -108,8 +106,7 @@ package final class InboxStore: InboxCapturing, @unchecked Sendable {
 
     private static func insert(
         _ record: InboxRecord,
-        payload: Data,
-        sentAt: Date,
+        encoded: EncodedRecord,
         companyID: String,
         into context: NSManagedObjectContext
     ) throws -> InboxCaptureResult {
@@ -126,9 +123,16 @@ package final class InboxStore: InboxCapturing, @unchecked Sendable {
         let message = NSManagedObject(entity: entity, insertInto: context)
         message.setValue(companyID, forKey: Key.companyID)
         message.setValue(transmissionID, forKey: Key.transmissionID)
-        message.setValue(sentAt, forKey: Key.sentAt)
-        message.setValue(record.receivedAt, forKey: Key.receivedAt)
-        message.setValue(payload, forKey: Key.payload)
+        message.setValue(record.content.typeString, forKey: Key.type)
+        message.setValue(record.title, forKey: Key.title)
+        message.setValue(record.body, forKey: Key.body)
+        message.setValue(record.thumbnailURL?.absoluteString, forKey: Key.thumbnailURL)
+        message.setValue(encoded.destination, forKey: Key.defaultDestination)
+        message.setValue(record.sentAt, forKey: Key.sentAt)
+        message.setValue(InboxDelivery.captured, forKey: Key.delivery)
+        message.setValue(encoded.attribution, forKey: Key.attribution)
+        message.setValue(record.attribution.rawProperties, forKey: Key.metadata)
+        message.setValue(encoded.content, forKey: Key.content)
         do {
             try context.save()
         } catch {
@@ -160,26 +164,72 @@ package final class InboxStore: InboxCapturing, @unchecked Sendable {
         }
     }
 
+    /// Builds the message from its columns. Throws only when the envelope itself is unreadable. An
+    /// unreadable content blob never throws and never hides the row: see `InboxRecordContent.decode`.
     static func storedMessage(from object: NSManagedObject) throws -> StoredInboxMessage {
         typealias Key = InboxStoreModel.Key
-        guard let payload = object.value(forKey: Key.payload) as? Data,
-              let transmissionID = object.value(forKey: Key.transmissionID) as? String else {
+        guard let transmissionID = object.value(forKey: Key.transmissionID) as? String,
+              let companyID = object.value(forKey: Key.companyID) as? String,
+              let type = object.value(forKey: Key.type) as? String,
+              let sentAt = object.value(forKey: Key.sentAt) as? Date,
+              let destinationData = object.value(forKey: Key.defaultDestination) as? Data,
+              let destination = try? JSONDecoder().decode(InboxDestination.self, from: destinationData) else {
             throw InboxStoreError.unavailable
         }
-        guard let sentAt = object.value(forKey: Key.sentAt) as? Date,
-              let receivedAt = object.value(forKey: Key.receivedAt) as? Date else {
-            throw InboxStoreError.unavailable
+        let title = object.value(forKey: Key.title) as? String
+        let body = object.value(forKey: Key.body) as? String
+        let metadata = object.value(forKey: Key.metadata) as? Data ?? Data("{}".utf8)
+        let attribution = (object.value(forKey: Key.attribution) as? Data)
+            .flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
+        let content = InboxRecordContent.decode(
+            type: type,
+            blob: object.value(forKey: Key.content) as? Data,
+            // What a push whose blob is unreadable falls back to: the envelope's text, no actions, no
+            // custom data, no media, no badge, and the send time standing in for the capture time.
+            fallback: InboxPushContent(title: title, body: body, receivedAt: sentAt)
+        ) {
+            if #available(iOS 14.0, *) {
+                Logger.mobileInboxStore.warning(
+                    "A stored \(type, privacy: .public) message has unreadable content; showing its defaults."
+                )
+            }
         }
-        return try StoredInboxMessage(
+        return StoredInboxMessage(
             id: transmissionID,
-            record: JSONDecoder().decode(InboxRecord.self, from: payload),
+            record: InboxRecord(
+                attribution: InboxAttribution(
+                    transmissionID: transmissionID,
+                    companyID: companyID,
+                    rawProperties: metadata,
+                    properties: attribution
+                ),
+                title: title,
+                body: body,
+                thumbnailURL: (object.value(forKey: Key.thumbnailURL) as? String).flatMap { URL(string: $0) },
+                defaultDestination: destination,
+                sentAt: sentAt,
+                content: content
+            ),
             isRead: object.value(forKey: Key.isRead) as? Bool ?? false,
             isArchived: object.value(forKey: Key.isArchived) as? Bool ?? false,
-            sentAt: sentAt,
-            receivedAt: receivedAt,
+            delivery: object.value(forKey: Key.delivery) as? String ?? InboxDelivery.captured,
             updatedAt: object.value(forKey: Key.updatedAt) as? Date,
             expiresAt: object.value(forKey: Key.expiresAt) as? Date
         )
+    }
+
+    /// The encodable pieces of a record, computed once before the write so an encoding failure is reported
+    /// as `.failed` instead of half-writing a row.
+    private struct EncodedRecord {
+        let destination: Data
+        let attribution: Data
+        let content: Data
+
+        init(_ record: InboxRecord) throws {
+            destination = try JSONEncoder().encode(record.defaultDestination)
+            attribution = try JSONEncoder().encode(record.attribution.properties)
+            content = try record.content.encoded()
+        }
     }
 
     // MARK: - Context access

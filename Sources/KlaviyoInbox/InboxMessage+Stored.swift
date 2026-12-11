@@ -15,27 +15,52 @@ extension InboxMessage {
         let record = stored.record
         self.init(
             id: stored.id,
+            content: InboxContent(record.content),
             title: record.title,
             body: record.body,
             thumbnailURL: record.thumbnailURL,
             defaultDestination: InboxDestination(record.defaultDestination),
-            mediaURL: record.mediaURL,
-            mediaType: record.mediaType,
-            customData: record.customData,
-            actions: record.actions.map { action in
+            sentAt: stored.sentAt,
+            delivery: InboxMessageDelivery(rawValue: stored.delivery),
+            state: InboxMessageState(
+                isRead: stored.isRead,
+                isArchived: stored.isArchived,
+                updatedAt: stored.updatedAt
+            ),
+            attribution: record.attribution.properties,
+            expiresAt: stored.expiresAt,
+            attributionJSON: record.attribution.rawProperties
+        )
+    }
+}
+
+extension InboxContent {
+    init(_ content: InboxRecordContent) {
+        switch content {
+        case let .push(push):
+            self = .push(PushContent(push))
+        case let .unknown(type, json):
+            self = .unknown(type: type, json: json)
+        }
+    }
+}
+
+extension PushContent {
+    init(_ push: InboxPushContent) {
+        self.init(
+            title: push.title,
+            body: push.body,
+            media: push.media.map { InboxMedia(url: $0.url, type: $0.type) },
+            actions: push.actions.map { action in
                 InboxAction(
                     id: action.id,
                     label: action.label,
                     destination: InboxDestination(action.destination)
                 )
             },
-            sentAt: stored.sentAt,
-            receivedAt: record.receivedAt,
-            badge: record.badge.map { InboxBadge($0) },
-            delivery: .captured,
-            state: InboxMessageState(isRead: stored.isRead, isArchived: stored.isArchived),
-            attribution: record.attribution.properties,
-            attributionJSON: record.attribution.rawProperties
+            customData: push.customData,
+            badge: push.badge.map { InboxBadge($0) },
+            receivedAt: push.receivedAt
         )
     }
 }
