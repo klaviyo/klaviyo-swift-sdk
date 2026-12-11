@@ -1209,6 +1209,26 @@ let unread = try await inbox.fetchUnreadCount()
 
 Calls are `async`, safe from the main thread, and throw `InboxError` on failure.
 
+#### Choosing Message Types
+
+> As of SDK version [5.8.0](https://github.com/klaviyo/klaviyo-swift-sdk/releases/tag/5.8.0), Mobile Inbox supports `types: [.push]`. `.unknown` covers any type this version of the SDK has no case for.
+
+Calls that read or change many messages take a `types` scope: `InboxQuery(types:)`, `InboxFilter` (`.where(read:archive:types:)`), `fetchUnreadCount(types:)` and `clearAll(types:)`. The default, `nil`, covers every type, including `.unknown`. If your app only shows some types, pass `types`, for example `[.push]`.
+
+```swift
+// Only the types this app can show
+let page = try await inbox.fetchPage(InboxQuery(types: [.push]))
+let unread = try await inbox.fetchUnreadCount(types: [.push])
+try await inbox.setMessageState(.read, matching: .where(read: .unread, archive: .active, types: [.push]))
+try await inbox.clearAll(types: [.push])
+try await inbox.clearAll() // will act on *all* message types, including `.unknown`
+```
+
+- `nil` and `[.push, .unknown]` match the same messages. An empty set matches nothing.
+- A cursor only continues the query it came from, `types` included. Under any other `types` it throws `InboxError.invalidCursor`, so start again from the first page.
+- A push whose stored content can't be read is still `.push`.
+- `setMessageState(_:for:)` takes message IDs and works on any type.
+
 ### Updating Message State
 
 Read and archived state are independent, and are stored on the device only. Use `setMessageState(_:for:)` with a message ID or a list of IDs, or `setMessageState(_:matching:)` with an `InboxFilter` to change many messages at once. Bulk calls return how many messages actually changed, and repeating a call returns 0.

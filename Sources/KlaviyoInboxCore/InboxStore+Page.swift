@@ -40,6 +40,8 @@ extension InboxStore {
     /// applied by the fetch, so a page is always `limit` matching messages when that many exist, and the
     /// cursor it returns continues the same filtered walk.
     ///
+    /// `types` narrows the page; nil matches every type. A scope that matches nothing returns an empty page.
+    ///
     /// A stored row whose envelope cannot be read, such as a default destination that no longer decodes, is
     /// skipped and logged, so it cannot keep the rest of the inbox from loading. An unreadable content blob
     /// is different: the row stays and reads with capture defaults. The page can then hold fewer than
@@ -49,9 +51,10 @@ extension InboxStore {
         limit: Int,
         after: InboxStoreCursor?,
         isRead: Bool? = nil,
-        isArchived: Bool? = nil
+        isArchived: Bool? = nil,
+        types: InboxTypeScope? = nil
     ) async throws -> InboxStorePage {
-        guard limit > 0 else { return InboxStorePage(messages: [], next: nil) }
+        guard limit > 0, !types.matchesNothing else { return InboxStorePage(messages: [], next: nil) }
         return try await perform { context in
             defer { context.reset() }
             typealias Key = InboxStoreModel.Key
@@ -71,6 +74,9 @@ extension InboxStore {
             if let isArchived {
                 predicates.append(NSPredicate(format: "%K == %@", Key.isArchived, NSNumber(value: isArchived)))
             }
+            if let typePredicate = types?.predicate {
+                predicates.append(typePredicate)
+            }
             request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
             request.sortDescriptors = [
                 NSSortDescriptor(key: Key.sentAt, ascending: false),
@@ -87,17 +93,22 @@ extension InboxStore {
         }
     }
 
-    /// How many of the company's messages are unread and not archived, the count an inbox badge shows.
-    /// Counted by the store, so no message is loaded to answer.
-    package func unreadCount(companyID: String) async throws -> Int {
-        try await perform { context in
+    /// How many of the company's messages are unread and not archived, the count an inbox badge shows,
+    /// narrowed to `types` (nil counts every type). Counted by the store, so no message is loaded to answer.
+    package func unreadCount(companyID: String, types: InboxTypeScope? = nil) async throws -> Int {
+        guard !types.matchesNothing else { return 0 }
+        return try await perform { context in
             defer { context.reset() }
             let request = NSFetchRequest<NSManagedObject>(entityName: InboxStoreModel.entityName)
-            request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            var predicates = [
                 NSPredicate(format: "%K == %@", InboxStoreModel.Key.companyID, companyID),
                 NSPredicate(format: "%K == %@", InboxStoreModel.Key.isRead, NSNumber(value: false)),
                 NSPredicate(format: "%K == %@", InboxStoreModel.Key.isArchived, NSNumber(value: false))
-            ])
+            ]
+            if let typePredicate = types?.predicate {
+                predicates.append(typePredicate)
+            }
+            request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
             return try context.count(for: request)
         }
     }

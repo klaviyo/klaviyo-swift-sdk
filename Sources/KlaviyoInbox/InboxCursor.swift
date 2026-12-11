@@ -13,15 +13,15 @@ public enum InboxError: Error, Equatable, Sendable {
     /// The on-device store could not complete the call.
     case storageFailure
     /// The cursor is malformed, or did not come from a page of this inbox: another company, another
-    /// source, or a query with different filters.
+    /// source, or a query with different filters or types.
     case invalidCursor
 }
 
 /// An opaque position in the inbox. Hosts only pass back the one a page returned.
 ///
 /// The token is versioned JSON holding the sort time and ID of the last message on the page, the
-/// company the page was read for, and the query's filters, so a cursor only continues a read for that
-/// company with those filters. Its `kind` says which source the position is in, so a server position
+/// company the page was read for, and the query's filters and `types`, so a cursor only continues a read for
+/// that company with those filters and types. Its `kind` says which source the position is in, so a server position
 /// can share the type later.
 public struct InboxCursor: Hashable, Sendable {
     /// The wire form of the position. Opaque: hosts must not parse it, and only pass back the one a
@@ -42,6 +42,7 @@ public struct InboxCursor: Hashable, Sendable {
         _ position: InboxStoreCursor,
         readFilter: InboxReadFilter,
         archiveFilter: InboxArchiveFilter,
+        types: Set<InboxMessageType>? = nil,
         companyID: String
     ) {
         let payload = CursorPayload(
@@ -51,7 +52,8 @@ public struct InboxCursor: Hashable, Sendable {
             transmissionID: position.transmissionID,
             companyID: companyID,
             readFilter: readFilter.payloadValue,
-            archiveFilter: archiveFilter.payloadValue
+            archiveFilter: archiveFilter.payloadValue,
+            types: Self.typesToken(types)
         )
         // Encoding a struct of strings and a double cannot fail.
         let data = (try? JSONEncoder().encode(payload)) ?? Data()
@@ -60,11 +62,12 @@ public struct InboxCursor: Hashable, Sendable {
 
     /// The store position this cursor points just past.
     /// - Throws: ``InboxError/invalidCursor`` when the token is malformed, is from another version or
-    ///   source, was made for another company, or was made for a query with different filters.
+    ///   source, was made for another company, or was made for a query with different filters or types.
     func position(
         forCompany companyID: String,
         readFilter: InboxReadFilter,
-        archiveFilter: InboxArchiveFilter
+        archiveFilter: InboxArchiveFilter,
+        types: Set<InboxMessageType>? = nil
     ) throws -> InboxStoreCursor {
         guard let data = Data(base64Encoded: token),
               let payload = try? JSONDecoder().decode(CursorPayload.self, from: data),
@@ -73,6 +76,7 @@ public struct InboxCursor: Hashable, Sendable {
               payload.companyID == companyID,
               payload.readFilter == readFilter.payloadValue,
               payload.archiveFilter == archiveFilter.payloadValue,
+              payload.types == Self.typesToken(types),
               !payload.transmissionID.isEmpty else {
             throw InboxError.invalidCursor
         }
@@ -80,6 +84,14 @@ public struct InboxCursor: Hashable, Sendable {
             sentAt: Date(timeIntervalSinceReferenceDate: payload.sentAt),
             transmissionID: payload.transmissionID
         )
+    }
+}
+
+extension InboxCursor {
+    /// How `types` is spelled in a token. `nil` and a set listing every type are both `all`: they read the
+    /// same messages, so their cursors are interchangeable.
+    fileprivate static func typesToken(_ types: Set<InboxMessageType>?) -> String {
+        types.scope?.token ?? "all"
     }
 }
 
@@ -94,6 +106,7 @@ private struct CursorPayload: Codable {
     var companyID: String
     var readFilter: String
     var archiveFilter: String
+    var types: String
 
     private enum CodingKeys: String, CodingKey {
         case version = "v"
@@ -103,6 +116,7 @@ private struct CursorPayload: Codable {
         case companyID = "c"
         case readFilter = "r"
         case archiveFilter = "a"
+        case types = "y"
     }
 }
 

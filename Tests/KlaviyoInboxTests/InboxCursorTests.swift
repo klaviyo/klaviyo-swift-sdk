@@ -84,14 +84,16 @@ struct InboxCursorTests {
     private func expectInvalid(
         _ cursor: InboxCursor,
         readFilter: InboxReadFilter = .all,
-        archiveFilter: InboxArchiveFilter = .active
+        archiveFilter: InboxArchiveFilter = .active,
+        types: Set<InboxMessageType>? = nil
     ) {
         var thrown: InboxError?
         do {
             _ = try cursor.position(
                 forCompany: company,
                 readFilter: readFilter,
-                archiveFilter: archiveFilter
+                archiveFilter: archiveFilter,
+                types: types
             )
         } catch let error as InboxError {
             thrown = error
@@ -143,6 +145,58 @@ struct InboxCursorTests {
         let filtered = InboxCursor(position, readFilter: .all, archiveFilter: .archived, companyID: company)
         expectInvalid(filtered, readFilter: .all, archiveFilter: .active)
         expectInvalid(filtered, readFilter: .all, archiveFilter: .all)
+    }
+
+    @Test
+    func aCursorContinuesAQueryWithTheTypesItWasIssuedUnder() throws {
+        let typed = InboxCursor(position, readFilter: .all, archiveFilter: .active, types: [.push], companyID: company)
+        let decodedPosition = try typed.position(
+            forCompany: company,
+            readFilter: .all,
+            archiveFilter: .active,
+            types: [.push]
+        )
+        #expect(decodedPosition == position)
+    }
+
+    @Test
+    func aCursorUnderDifferentTypesIsInvalid() {
+        let typed = InboxCursor(position, readFilter: .all, archiveFilter: .active, types: [.push], companyID: company)
+        expectInvalid(typed, types: nil)
+        expectInvalid(typed, types: [.unknown])
+        expectInvalid(typed, types: [])
+        let untyped = cursor()
+        expectInvalid(untyped, types: [.push])
+        expectInvalid(untyped, types: [])
+    }
+
+    @Test
+    func nilAndASetListingEveryTypeAreTheSameForACursor() throws {
+        let fromNil = InboxCursor(position, readFilter: .all, archiveFilter: .active, types: nil, companyID: company)
+        let fromAll = InboxCursor(
+            position,
+            readFilter: .all,
+            archiveFilter: .active,
+            types: [.push, .unknown],
+            companyID: company
+        )
+        let nilAsAll = try fromNil.position(
+            forCompany: company,
+            readFilter: .all,
+            archiveFilter: .active,
+            types: [.push, .unknown]
+        )
+        let allAsNil = try fromAll.position(forCompany: company, readFilter: .all, archiveFilter: .active, types: nil)
+        #expect(nilAsAll == position)
+        #expect(allAsNil == position)
+    }
+
+    @Test
+    func aCursorWithNoTypesFieldIsInvalid() {
+        let token = Data(
+            #"{"v":1,"k":"local","t":1,"i":"tm-7","c":"AbC123","r":"all","a":"active"}"#.utf8
+        ).base64EncodedString()
+        expectInvalid(InboxCursor(token: token))
     }
 
     @Test

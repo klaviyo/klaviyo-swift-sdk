@@ -9,17 +9,21 @@ import CoreData
 import Foundation
 
 extension InboxStore {
-    /// Removes every message for one company and returns how many were removed. Other companies' messages
-    /// are left alone. This is a row delete, never a store teardown: the store file is shared with the
+    /// Removes the messages for one company, narrowed to `types` (nil removes every type), and returns how
+    /// many were removed. Other companies' messages are left alone. This is a row delete, never a store teardown: the store file is shared with the
     /// Notification Service Extension. Posts the change signal once, and only when a row was removed.
     ///
     /// Not the profile-reset clear: that is ``clearAll()``, which empties every company.
     @discardableResult
-    package func clear(companyID: String) async throws -> Int {
+    package func clear(companyID: String, types: InboxTypeScope? = nil) async throws -> Int {
+        guard !types.matchesNothing else { return 0 }
         let removed = try await perform { context in
             defer { context.reset() }
-            let predicate = NSPredicate(format: "%K == %@", InboxStoreModel.Key.companyID, companyID)
-            return try Self.batchDelete(matching: predicate, in: context)
+            var predicates = [NSPredicate(format: "%K == %@", InboxStoreModel.Key.companyID, companyID)]
+            if let typePredicate = types?.predicate {
+                predicates.append(typePredicate)
+            }
+            return try Self.batchDelete(matching: NSCompoundPredicate(andPredicateWithSubpredicates: predicates), in: context)
         }
         if removed > 0 { changeSignal.post() }
         return removed
