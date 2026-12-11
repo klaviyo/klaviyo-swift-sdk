@@ -191,8 +191,8 @@ struct MobileInboxTests {
         try await inbox.setMessageState(.archived, for: "tm-1")
         // Archived messages are left out of the default page, so ask for them.
         let message = try await inbox.fetchPage(InboxQuery(archiveFilter: .all)).messages.first
-        #expect(message?.isRead == true)
-        #expect(message?.isArchived == true)
+        #expect(message?.state.isRead == true)
+        #expect(message?.state.isArchived == true)
     }
 
     @Test
@@ -207,7 +207,7 @@ struct MobileInboxTests {
         #expect(first)
         #expect(repeated)
         #expect(!missing)
-        #expect(page.messages.map(\.isRead) == [true])
+        #expect(page.messages.map(\.state.isRead) == [true])
     }
 
     @Test

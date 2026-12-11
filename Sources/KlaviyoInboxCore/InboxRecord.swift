@@ -25,7 +25,6 @@ package struct InboxRecord: Equatable, Codable {
     /// Set by capture from the device clock, never by the parser.
     package var receivedAt: Date
     package var badge: InboxBadge?
-    package var transport: InboxTransportFlags
 
     package init(
         attribution: InboxAttribution,
@@ -38,8 +37,7 @@ package struct InboxRecord: Equatable, Codable {
         actions: [InboxAction] = [],
         sentAt: Date,
         receivedAt: Date,
-        badge: InboxBadge? = nil,
-        transport: InboxTransportFlags = InboxTransportFlags()
+        badge: InboxBadge? = nil
     ) {
         self.attribution = attribution
         self.title = title
@@ -52,7 +50,6 @@ package struct InboxRecord: Equatable, Codable {
         self.sentAt = sentAt
         self.receivedAt = receivedAt
         self.badge = badge
-        self.transport = transport
     }
 }
 
@@ -94,24 +91,5 @@ package struct InboxBadge: Equatable, Codable {
         self.config = config
         self.value = value
         self.notificationCount = notificationCount
-    }
-}
-
-package struct InboxTransportFlags: Equatable, Codable {
-    package var mutableContent: Bool?
-    package var contentAvailable: Bool?
-    package var priority: String?
-    package var sound: String?
-
-    package init(
-        mutableContent: Bool? = nil,
-        contentAvailable: Bool? = nil,
-        priority: String? = nil,
-        sound: String? = nil
-    ) {
-        self.mutableContent = mutableContent
-        self.contentAvailable = contentAvailable
-        self.priority = priority
-        self.sound = sound
     }
 }

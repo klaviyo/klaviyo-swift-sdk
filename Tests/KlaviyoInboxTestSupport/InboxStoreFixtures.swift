@@ -79,13 +79,7 @@ package enum InboxStoreFixtures {
             ],
             sentAt: sentAt,
             receivedAt: receivedAt,
-            badge: InboxBadge(apsBadge: 3, config: "set_count", value: 5, notificationCount: 7),
-            transport: InboxTransportFlags(
-                mutableContent: true,
-                contentAvailable: false,
-                priority: "10",
-                sound: "default"
-            )
+            badge: InboxBadge(apsBadge: 3, config: "set_count", value: 5, notificationCount: 7)
         )
     }
 

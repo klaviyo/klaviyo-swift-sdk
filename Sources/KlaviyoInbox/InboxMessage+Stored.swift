@@ -31,9 +31,8 @@ extension InboxMessage {
             sentAt: stored.sentAt,
             receivedAt: record.receivedAt,
             badge: record.badge.map { InboxBadge($0) },
-            isRead: stored.isRead,
-            isArchived: stored.isArchived,
-            source: .captured,
+            delivery: .captured,
+            state: InboxMessageState(isRead: stored.isRead, isArchived: stored.isArchived),
             attributionJSON: record.attribution.rawProperties
         )
     }

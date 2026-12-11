@@ -135,16 +135,14 @@ struct InboxMessageMappingTests {
     func readAndArchivedStateCarryOverIndependently() {
         let readOnly = InboxMessage(stored(isRead: true, isArchived: false))
         let archivedOnly = InboxMessage(stored(isRead: false, isArchived: true))
-        #expect(readOnly.isRead)
-        #expect(!readOnly.isArchived)
-        #expect(!archivedOnly.isRead)
-        #expect(archivedOnly.isArchived)
+        #expect(readOnly.state == InboxMessageState(isRead: true, isArchived: false))
+        #expect(archivedOnly.state == InboxMessageState(isRead: false, isArchived: true))
     }
 
     @Test
-    func aCapturedMessageHasTheCapturedSource() {
+    func aCapturedMessageHasTheCapturedDelivery() {
         let message = InboxMessage(stored())
-        #expect(message.source == .captured)
+        #expect(message.delivery == .captured)
     }
 
     @Test

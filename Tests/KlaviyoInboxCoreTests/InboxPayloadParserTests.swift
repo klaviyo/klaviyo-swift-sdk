@@ -343,20 +343,16 @@ struct InboxPayloadParserTests {
     // MARK: Badge, transport, raw payload
 
     @Test
-    func fullPayloadBadgeAndTransport() throws {
+    func fullPayloadBadge() throws {
         let record = try #require(parse(InboxPayloadFixtures.full))
         let expectedBadge = InboxBadge(apsBadge: 3, config: "set_count", value: 5, notificationCount: 7)
         #expect(record.badge == expectedBadge)
-        #expect(record.transport == InboxTransportFlags(
-            mutableContent: true, contentAvailable: false, priority: "10", sound: "default"
-        ))
     }
 
     @Test
-    func noBadgeKeysMeansNilBadgeAndEmptyTransport() throws {
+    func noBadgeKeysMeansNilBadge() throws {
         let record = try #require(parse(InboxPayloadFixtures.minimal()))
         #expect(record.badge == nil)
-        #expect(record.transport == InboxTransportFlags())
     }
 
     @Test
@@ -371,26 +367,6 @@ struct InboxPayloadParserTests {
             let badge = try #require(parse(InboxPayloadFixtures.minimal(members))).badge
             #expect(badge == expected, Comment(rawValue: members))
         }
-    }
-
-    @Test
-    func transportFlagsAcceptBooleansAndNumbers() throws {
-        let asBools = try #require(parse(InboxPayloadFixtures.minimal(
-            #""aps": {"alert": "Hi", "mutable-content": true, "content-available": false}"#
-        )))
-        #expect(asBools.transport.mutableContent == true)
-        #expect(asBools.transport.contentAvailable == false)
-        let asNumbers = try #require(parse(InboxPayloadFixtures.minimal(
-            #""aps": {"alert": "Hi", "mutable-content": 1, "content-available": 1}"#
-        )))
-        #expect(asNumbers.transport.mutableContent == true)
-        #expect(asNumbers.transport.contentAvailable == true)
-    }
-
-    @Test
-    func soundThatIsADictionaryIsNotRecordedAsATypedValue() throws {
-        let record = try #require(parse(InboxPayloadFixtures.minimal(#""aps": {"alert": "Hi", "sound": {"name": "x"}}"#)))
-        #expect(record.transport.sound == nil)
     }
 
     @Test

@@ -34,10 +34,7 @@ struct InboxRecordTests {
             ],
             sentAt: Date(timeIntervalSince1970: 100),
             receivedAt: Date(timeIntervalSince1970: 200),
-            badge: InboxBadge(apsBadge: 1, config: "set_count", value: 2, notificationCount: 3),
-            transport: InboxTransportFlags(
-                mutableContent: true, contentAvailable: false, priority: "10", sound: "default"
-            )
+            badge: InboxBadge(apsBadge: 1, config: "set_count", value: 2, notificationCount: 3)
         )
         let decoded = try JSONDecoder().decode(InboxRecord.self, from: JSONEncoder().encode(record))
         #expect(decoded == record)
@@ -54,7 +51,6 @@ struct InboxRecordTests {
         #expect(record.actions.isEmpty)
         #expect(record.customData.isEmpty)
         #expect(record.badge == nil)
-        #expect(record.transport == InboxTransportFlags())
     }
 }
 

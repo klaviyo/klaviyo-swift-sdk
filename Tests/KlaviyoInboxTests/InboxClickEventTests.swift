@@ -42,9 +42,8 @@ struct InboxClickEventTests {
             sentAt: Date(),
             receivedAt: Date(),
             badge: nil,
-            isRead: false,
-            isArchived: false,
-            source: .captured,
+            delivery: .captured,
+            state: InboxMessageState(isRead: false, isArchived: false),
             attributionJSON: attributionJSON
         )
     }
@@ -227,8 +226,7 @@ struct InboxClickEventTests {
         #expect(captured.events.count == 1)
         let afterPage = try await inbox.fetchPage()
         let after = try #require(afterPage.messages.first)
-        #expect(after.isRead == stored.isRead)
-        #expect(after.isArchived == stored.isArchived)
+        #expect(after.state == stored.state)
     }
 
     @Test

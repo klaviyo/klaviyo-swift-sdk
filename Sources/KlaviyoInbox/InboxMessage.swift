@@ -39,15 +39,21 @@ public struct InboxAction: Hashable, Sendable {
     public let destination: InboxDestination
 }
 
-/// Where a message came from. A raw-value struct so a later release can add a source, such as a
+/// How a message reached the inbox. A raw-value struct so a later release can add a delivery, such as a
 /// server-fetched record, without breaking a host's exhaustive `switch`.
-public struct InboxMessageSource: Hashable, Sendable {
+public struct InboxMessageDelivery: Hashable, Sendable {
     public let rawValue: String
 
     /// Captured on this device from a delivered push.
-    public static let captured = InboxMessageSource(rawValue: "captured")
-    public static let server = InboxMessageSource(rawValue: "server")
-    public static let external = InboxMessageSource(rawValue: "external")
+    public static let captured = InboxMessageDelivery(rawValue: "captured")
+    public static let server = InboxMessageDelivery(rawValue: "server")
+    public static let external = InboxMessageDelivery(rawValue: "external")
+}
+
+/// A message's local state.
+public struct InboxMessageState: Hashable, Sendable {
+    public let isRead: Bool
+    public let isArchived: Bool
 }
 
 /// The badge instructions a push carried. Parsed and kept for the host to read; the inbox's own unread
@@ -82,9 +88,8 @@ public struct InboxMessage: Hashable, Sendable {
     /// When this device captured the push.
     public let receivedAt: Date
     public let badge: InboxBadge?
-    public let isRead: Bool
-    public let isArchived: Bool
-    public let source: InboxMessageSource
+    public let delivery: InboxMessageDelivery
+    public let state: InboxMessageState
     /// The push's full `_k` as JSON, with the device push token removed. Click events draw their
     /// attribution fields from it. Not part of the public API.
     let attributionJSON: Data?

@@ -31,10 +31,6 @@ package enum InboxPayloadParser {
         static let badgeConfig = "badge_config"
         static let badgeValue = "badge_value"
         static let notificationCount = "notification_count"
-        static let mutableContent = "mutable-content"
-        static let contentAvailable = "content-available"
-        static let priority = "priority"
-        static let sound = "sound"
         static let sendToInbox = "send_to_inbox"
     }
 
@@ -92,8 +88,7 @@ package enum InboxPayloadParser {
             actions: actions(from: userInfo),
             sentAt: sentAt,
             receivedAt: receivedAt,
-            badge: badge(from: payload, aps: aps),
-            transport: transport(from: payload, aps: aps)
+            badge: badge(from: payload, aps: aps)
         )
     }
 
@@ -125,15 +120,6 @@ package enum InboxPayloadParser {
         let hasAnyValue = badge.apsBadge != nil || badge.config != nil
             || badge.value != nil || badge.notificationCount != nil
         return hasAnyValue ? badge : nil
-    }
-
-    private static func transport(from payload: [String: Any], aps: [String: Any]?) -> InboxTransportFlags {
-        InboxTransportFlags(
-            mutableContent: InboxPayload.bool(aps?[Key.mutableContent]),
-            contentAvailable: InboxPayload.bool(aps?[Key.contentAvailable]),
-            priority: InboxPayload.string(payload[Key.priority]),
-            sound: aps?[Key.sound] as? String
-        )
     }
 
     private static func defaultDestination(from payload: [String: Any]) -> InboxDestination {
