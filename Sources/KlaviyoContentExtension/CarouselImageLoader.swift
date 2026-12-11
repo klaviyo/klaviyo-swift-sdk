@@ -8,13 +8,21 @@ import ImageIO
 import UIKit
 
 /// Decodes a card image from its attachment file at the size the card shows it, center-cropped to
-/// ``CarouselLayout/imageAspectRatio``, so every card is the same shape and the extension never
-/// holds a full-resolution decode in its limited memory.
+/// ``CarouselLayout/imageAspectRatio``, so every card is the same shape and the extension doesn't
+/// hold a full-resolution decode in its limited memory. The decode's longest side never exceeds
+/// ``maxDecodePixelSize``.
 enum CarouselImageLoader {
     /// Pixel width used when the card width isn't known yet (the view has no bounds).
     static let fallbackPixelWidth: CGFloat = 1200
     /// Largest pixel width decoded, whatever the card width and screen scale.
     static let maxPixelWidth: CGFloat = 2400
+    /// Largest pixel size, on its longest side, that a source is decoded to.
+    ///
+    /// Cropping a very tall or wide source (say 1170x20000) to the card ratio needs only a slice of it,
+    /// but ImageIO bounds the decode by the longest side, so covering the card would otherwise decode
+    /// the whole image at full size. This bounds that decode, at the cost of a softer crop for such
+    /// extreme aspect ratios. Normal images are unaffected.
+    static let maxDecodePixelSize: CGFloat = 4096
 
     /// The pixel size to decode a card image at: the card's width on screen, at 2:1.
     ///
@@ -29,8 +37,9 @@ enum CarouselImageLoader {
 
     /// Decodes the image at `url`, downsampled and center-cropped to fit `pixelSize`.
     ///
-    /// Never upscales: a source smaller than `pixelSize` is cropped at its own resolution. The image
-    /// is fully decoded on return, so call this off the main thread.
+    /// Never upscales: a source smaller than `pixelSize` is cropped at its own resolution. The decode
+    /// is also capped at ``maxDecodePixelSize`` on its longest side. The image is fully decoded on
+    /// return, so call this off the main thread.
     ///
     /// - Parameters:
     ///   - url: The attachment file. It lives outside the extension's sandbox, so the whole decode
@@ -52,6 +61,18 @@ enum CarouselImageLoader {
         return UIImage(cgImage: cropped, scale: scale > 0 ? scale : 1, orientation: .up)
     }
 
+    /// The `kCGImageSourceThumbnailMaxPixelSize` to decode with: the longest side of the source scaled
+    /// just far enough that a `target`-shaped crop of it covers `target`, never upscaling and never
+    /// more than ``maxDecodePixelSize``.
+    ///
+    /// `kCGImageSourceThumbnailMaxPixelSize` bounds the longest side, not the side the crop needs, so it's
+    /// derived from the crop-covering scale. Passing `target.width` would shrink a portrait source until
+    /// its width is `target.width` *as its height*, and the crop would come out far too small.
+    static func decodeMaxPixelSize(sourceSize: CGSize, target: CGSize) -> CGFloat {
+        let coverScale = min(1, max(target.width / sourceSize.width, target.height / sourceSize.height))
+        return min(ceil(max(sourceSize.width, sourceSize.height) * coverScale), maxDecodePixelSize)
+    }
+
     // MARK: - Private Methods
 
     /// The source's pixel size as displayed, with width and height swapped for the EXIF orientations
@@ -69,13 +90,9 @@ enum CarouselImageLoader {
     }
 
     /// A decoded thumbnail just large enough that a `target`-shaped crop of it covers `target`.
-    ///
-    /// `kCGImageSourceThumbnailMaxPixelSize` bounds the longest side, not the side the crop needs, so it's
-    /// derived from the crop-covering scale. Passing `target.width` would shrink a portrait source until
-    /// its width is `target.width` *as its height*, and the crop would come out far too small.
+    /// The size is bounded by ``decodeMaxPixelSize(sourceSize:target:)``.
     private static func thumbnail(of source: CGImageSource, sourceSize: CGSize, covering target: CGSize) -> CGImage? {
-        let coverScale = min(1, max(target.width / sourceSize.width, target.height / sourceSize.height))
-        let maxPixelSize = ceil(max(sourceSize.width, sourceSize.height) * coverScale)
+        let maxPixelSize = decodeMaxPixelSize(sourceSize: sourceSize, target: target)
         let options = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,

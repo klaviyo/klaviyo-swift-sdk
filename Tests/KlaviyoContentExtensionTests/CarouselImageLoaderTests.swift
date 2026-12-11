@@ -122,6 +122,51 @@ final class CarouselImageLoaderTests: XCTestCase {
         XCTAssertNil(CarouselImageLoader.image(at: url, pixelSize: target, scale: 1))
     }
 
+    // MARK: - Decode cap
+
+    func testVeryTallImageIsDecodedWithinTheCapAndStillCropsToTheCardRatio() throws {
+        // At the 1170x585 card size this source's cover scale is 1, so uncapped it would decode at its
+        // full 12000 px height.
+        let cardTarget = CGSize(width: 1170, height: 585)
+        let source = Fixtures.image(
+            size: CGSize(width: 1170, height: 12000),
+            background: .red,
+            regions: [.init(rect: CGRect(x: 0, y: 5600, width: 1170, height: 800), color: .green)]
+        )
+        let url = try Fixtures.pngFile(source, testCase: self)
+
+        XCTAssertEqual(
+            CarouselImageLoader.decodeMaxPixelSize(sourceSize: source.size, target: cardTarget),
+            CarouselImageLoader.maxDecodePixelSize
+        )
+        let image = try XCTUnwrap(CarouselImageLoader.image(at: url, pixelSize: cardTarget, scale: 1))
+
+        XCTAssertEqual(image.size.width / image.size.height, 2, accuracy: 0.01)
+        XCTAssertLessThanOrEqual(image.size.width, CarouselImageLoader.maxDecodePixelSize)
+        XCTAssertLessThanOrEqual(image.size.height, CarouselImageLoader.maxDecodePixelSize)
+        try assertCornersAreGreen(image)
+    }
+
+    func testDecodeSizeOfNormalImagesIsUnchanged() {
+        let cardTarget = CGSize(width: 1170, height: 585)
+
+        // A 4:3 source is scaled until its crop covers the card width.
+        XCTAssertEqual(
+            CarouselImageLoader.decodeMaxPixelSize(sourceSize: CGSize(width: 4000, height: 3000), target: cardTarget),
+            ceil(4000 * (1170.0 / 4000))
+        )
+        // A 2:1 source twice the target.
+        XCTAssertEqual(
+            CarouselImageLoader.decodeMaxPixelSize(sourceSize: CGSize(width: 2340, height: 1170), target: cardTarget),
+            1170
+        )
+        // Smaller than the target: never upscaled.
+        XCTAssertEqual(
+            CarouselImageLoader.decodeMaxPixelSize(sourceSize: CGSize(width: 800, height: 600), target: cardTarget),
+            800
+        )
+    }
+
     // MARK: - Pixel size
 
     func testPixelSizeIsCardWidthAtScreenScale() {
