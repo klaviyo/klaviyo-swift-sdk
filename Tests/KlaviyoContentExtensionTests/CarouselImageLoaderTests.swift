@@ -129,7 +129,7 @@ final class CarouselImageLoaderTests: XCTestCase {
         // full 12000 px height.
         let cardTarget = CGSize(width: 1170, height: 585)
         let source = Fixtures.image(
-            size: CGSize(width: 1170, height: 12000),
+            size: CGSize(width: 1170, height: 12_000),
             background: .red,
             regions: [.init(rect: CGRect(x: 0, y: 5600, width: 1170, height: 800), color: .green)]
         )
