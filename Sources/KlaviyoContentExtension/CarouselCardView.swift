@@ -4,8 +4,8 @@
 
 import UIKit
 
-/// One page of the carousel: the card image, or a placeholder when it failed in the NSE, with the
-/// card's title and description beneath it.
+/// One page of the carousel: the card image, or a placeholder until it loads or when it failed in the
+/// NSE, with the card's title and description beneath it.
 final class CarouselCardView: UIView {
     private static let textInset: CGFloat = 12
     private static let textTopInset: CGFloat = 8
@@ -53,6 +53,17 @@ final class CarouselCardView: UIView {
     }
 
     let card: CarouselCard
+    private let imageView = UIImageView()
+
+    /// The card's image. `nil` shows the placeholder. The image view's size is fixed by the card ratio,
+    /// so setting it never changes the layout.
+    var image: UIImage? {
+        get { imageView.image }
+        set { imageView.image = newValue }
+    }
+
+    /// The image area's frame, for tests.
+    var imageFrame: CGRect { imageView.frame }
 
     /// - Parameters:
     ///   - textHeight: Height reserved for the title and description; 0 hides them.
@@ -63,7 +74,6 @@ final class CarouselCardView: UIView {
         super.init(frame: .zero)
         let fonts = Self.fonts(for: traits)
 
-        let imageView = UIImageView(image: card.loadImage())
         imageView.contentMode = .scaleAspectFill
         imageView.clipsToBounds = true
         imageView.layer.cornerRadius = Self.imageCornerRadius
