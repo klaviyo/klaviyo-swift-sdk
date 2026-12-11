@@ -1221,6 +1221,7 @@ let page = try await inbox.fetchPage(InboxQuery(types: [.push]))
 let unread = try await inbox.fetchUnreadCount(types: [.push])
 try await inbox.setMessageState(.read, matching: .where(read: .unread, archive: .active, types: [.push]))
 try await inbox.clearAll(types: [.push])
+try await inbox.clearAll() // will act on *all* message types, including `.unknown`
 ```
 
 - `nil` and `[.push, .unknown]` match the same messages. An empty set matches nothing.
