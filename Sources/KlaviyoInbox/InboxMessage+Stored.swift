@@ -30,7 +30,6 @@ extension InboxMessage {
             },
             sentAt: stored.sentAt,
             receivedAt: record.receivedAt,
-            collapseID: nil,
             badge: record.badge.map { InboxBadge($0) },
             isRead: stored.isRead,
             isArchived: stored.isArchived,

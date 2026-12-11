@@ -81,9 +81,6 @@ public struct InboxMessage: Hashable, Sendable {
     public let sentAt: Date
     /// When this device captured the push.
     public let receivedAt: Date
-    /// Only populated where the platform exposes it reliably. iOS does not expose `apns-collapse-id` to
-    /// the extension, so this is nil until the payload carries one.
-    public let collapseID: String?
     public let badge: InboxBadge?
     public let isRead: Bool
     public let isArchived: Bool

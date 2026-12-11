@@ -41,7 +41,6 @@ struct InboxClickEventTests {
             ],
             sentAt: Date(),
             receivedAt: Date(),
-            collapseID: nil,
             badge: nil,
             isRead: false,
             isArchived: false,
