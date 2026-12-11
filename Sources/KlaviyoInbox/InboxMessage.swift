@@ -74,6 +74,8 @@ public struct InboxMessage: Hashable, Sendable {
     public let id: String
     public let title: String?
     public let body: String?
+    /// An image the host downloads and caches. Nil when the message has none or its media is not an image.
+    public let thumbnailURL: URL?
     /// What tapping the message does.
     public let defaultDestination: InboxDestination
     /// The host downloads and caches the media. Only the URL is stored.
@@ -90,6 +92,9 @@ public struct InboxMessage: Hashable, Sendable {
     public let badge: InboxBadge?
     public let delivery: InboxMessageDelivery
     public let state: InboxMessageState
+    /// Every entry of the push's `_k` except the device token, values as strings: a boolean is `"1"` or
+    /// `"0"`, a number its text, a nested value compact JSON with sorted keys, and null is dropped.
+    public let attribution: [String: String]
     /// The push's full `_k` as JSON, with the device push token removed. Click events draw their
     /// attribution fields from it. Not part of the public API.
     let attributionJSON: Data?

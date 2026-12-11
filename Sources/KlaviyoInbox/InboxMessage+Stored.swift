@@ -17,6 +17,7 @@ extension InboxMessage {
             id: stored.id,
             title: record.title,
             body: record.body,
+            thumbnailURL: record.thumbnailURL,
             defaultDestination: InboxDestination(record.defaultDestination),
             mediaURL: record.mediaURL,
             mediaType: record.mediaType,
@@ -33,6 +34,7 @@ extension InboxMessage {
             badge: record.badge.map { InboxBadge($0) },
             delivery: .captured,
             state: InboxMessageState(isRead: stored.isRead, isArchived: stored.isArchived),
+            attribution: record.attribution.properties,
             attributionJSON: record.attribution.rawProperties
         )
     }

@@ -14,6 +14,8 @@ package struct InboxRecord: Equatable, Codable {
     package var attribution: InboxAttribution
     package var title: String?
     package var body: String?
+    /// Image only. A push fills it from `rich-media` when `rich-media-type` is an image or is missing.
+    package var thumbnailURL: URL?
     package var defaultDestination: InboxDestination
     package var mediaURL: URL?
     package var mediaType: String?
@@ -30,6 +32,7 @@ package struct InboxRecord: Equatable, Codable {
         attribution: InboxAttribution,
         title: String? = nil,
         body: String? = nil,
+        thumbnailURL: URL? = nil,
         defaultDestination: InboxDestination = .openApp,
         mediaURL: URL? = nil,
         mediaType: String? = nil,
@@ -42,6 +45,7 @@ package struct InboxRecord: Equatable, Codable {
         self.attribution = attribution
         self.title = title
         self.body = body
+        self.thumbnailURL = thumbnailURL
         self.defaultDestination = defaultDestination
         self.mediaURL = mediaURL
         self.mediaType = mediaType
@@ -60,11 +64,19 @@ package struct InboxAttribution: Equatable, Codable {
     package var companyID: String
     /// JSON of `_k` with the device token (`pt`) removed.
     package var rawProperties: Data
+    /// Every `_k` entry with the device token removed, values stringified by `InboxPayload.stringified`.
+    package var properties: [String: String]
 
-    package init(transmissionID: String, companyID: String, rawProperties: Data) {
+    package init(
+        transmissionID: String,
+        companyID: String,
+        rawProperties: Data,
+        properties: [String: String] = [:]
+    ) {
         self.transmissionID = transmissionID
         self.companyID = companyID
         self.rawProperties = rawProperties
+        self.properties = properties
     }
 }
 
