@@ -42,6 +42,7 @@ jobs:
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
       RELEASE_URL: ${{ github.event.release.html_url || format('{0}/{1}/releases/tag/{2}', github.server_url, github.repository, inputs.tag) }}
+      MAGE_APP_ID: ${{ secrets.MAGE_APP_ID }}
     steps:
       - name: Record job start
         run: |
@@ -134,12 +135,24 @@ jobs:
         if: (success() || failure()) && steps.version_check.outcome != 'failure'
         run: ./scripts/spm-verify.sh "$TAG" "$RUNNER_TEMP/spm-verify"
 
+      - name: Create klaviyo-mage token
+        id: app-token
+        if: success() && env.MAGE_APP_ID != ''
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ env.MAGE_APP_ID }}
+          private-key: ${{ secrets.MAGE_APP_PRIVATE_KEY }}
+          owner: klaviyo
+          repositories: klaviyo-ios-test-app
+          permission-contents: write
+
       - name: Dispatch SDK bump to iOS test app
         id: test_app_dispatch
         if: success()
         continue-on-error: true
         env:
-          GH_TOKEN: ${{ secrets.X_REPO_PAT }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.X_REPO_PAT }}
         run: |
           if [[ "$TAG" == *-* ]]; then
             echo "Prerelease tag $TAG, skipping test app bump."
