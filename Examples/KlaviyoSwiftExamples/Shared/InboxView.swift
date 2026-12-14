@@ -165,7 +165,7 @@ final class InboxModel: ObservableObject {
     /// state, so the two are separate calls.
     func open(_ message: InboxMessage) {
         inbox.trackMessageClick(message)
-        if !message.isRead { set(.read, for: message) }
+        if !message.state.isRead { set(.read, for: message) }
     }
 
     /// The user tapped one of the message's buttons.
@@ -345,7 +345,7 @@ private struct InboxMessageRow: View {
         Button(action: onOpen) {
             HStack(alignment: .top, spacing: 10) {
                 Circle()
-                    .fill(message.isRead ? Color.clear : Color.accentColor)
+                    .fill(message.state.isRead ? Color.clear : Color.accentColor)
                     .frame(width: 10, height: 10)
                     .padding(.top, 6)
                     .accessibilityHidden(true)
@@ -354,12 +354,12 @@ private struct InboxMessageRow: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text(message.title ?? "(no title)")
                             .font(.headline)
-                            .fontWeight(message.isRead ? .regular : .bold)
+                            .fontWeight(message.state.isRead ? .regular : .bold)
                             .lineLimit(1)
                         Spacer(minLength: 8)
                         Text(Self.relative.localizedString(for: message.sentAt, relativeTo: Date()))
                             .font(.caption)
-                            .foregroundColor(message.isRead ? .secondary : .accentColor)
+                            .foregroundColor(message.state.isRead ? .secondary : .accentColor)
                     }
                     if let body = message.body {
                         Text(body)
@@ -367,14 +367,14 @@ private struct InboxMessageRow: View {
                             .foregroundColor(.secondary)
                             .lineLimit(2)
                     }
-                    if message.isArchived {
+                    if message.state.isArchived {
                         Label("Archived", systemImage: "archivebox")
                             .font(.caption2)
                             .foregroundColor(.orange)
                     }
                 }
 
-                if let url = message.mediaURL {
+                if let url = message.thumbnailURL {
                     AsyncImage(url: url) { image in
                         image.resizable().scaledToFill()
                     } placeholder: {
@@ -400,11 +400,11 @@ private struct InboxMessageRow: View {
 
     private var toggleRead: some View {
         Button {
-            model.set(message.isRead ? .unread : .read, for: message)
+            model.set(message.state.isRead ? .unread : .read, for: message)
         } label: {
             Label(
-                message.isRead ? "Mark unread" : "Mark read",
-                systemImage: message.isRead ? "envelope.badge" : "envelope.open"
+                message.state.isRead ? "Mark unread" : "Mark read",
+                systemImage: message.state.isRead ? "envelope.badge" : "envelope.open"
             )
         }
         .tint(.blue)
@@ -413,11 +413,11 @@ private struct InboxMessageRow: View {
 
     private var toggleArchive: some View {
         Button {
-            model.set(message.isArchived ? .unarchived : .archived, for: message)
+            model.set(message.state.isArchived ? .unarchived : .archived, for: message)
         } label: {
             Label(
-                message.isArchived ? "Unarchive" : "Archive",
-                systemImage: message.isArchived ? "tray.and.arrow.up" : "archivebox"
+                message.state.isArchived ? "Unarchive" : "Archive",
+                systemImage: message.state.isArchived ? "tray.and.arrow.up" : "archivebox"
             )
         }
         .tint(.orange)
@@ -440,11 +440,17 @@ private struct InboxDetailView: View {
         model.messages.first { $0.id == snapshot.id } ?? snapshot
     }
 
+    /// The buttons a push carried. Other kinds of message have none.
+    private var actions: [InboxAction] {
+        guard case .push(let push) = message.content else { return [] }
+        return push.actions
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    if let url = message.mediaURL {
+                    if let url = message.thumbnailURL {
                         AsyncImage(url: url) { image in
                             image.resizable().scaledToFit()
                         } placeholder: {
@@ -461,7 +467,7 @@ private struct InboxDetailView: View {
                         Text(body)
                     }
 
-                    ForEach(message.actions, id: \.id) { action in
+                    ForEach(actions, id: \.id) { action in
                         Button(action.label) { model.tap(action, on: message) }
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("inbox_action_\(action.id)")
@@ -483,8 +489,8 @@ private struct InboxDetailView: View {
                         .accessibilityIdentifier("inbox_detail_done_button")
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(message.isArchived ? "Unarchive" : "Archive") {
-                        model.set(message.isArchived ? .unarchived : .archived, for: message)
+                    Button(message.state.isArchived ? "Unarchive" : "Archive") {
+                        model.set(message.state.isArchived ? .unarchived : .archived, for: message)
                         dismiss()
                     }
                     .accessibilityIdentifier("inbox_detail_archive_button")
