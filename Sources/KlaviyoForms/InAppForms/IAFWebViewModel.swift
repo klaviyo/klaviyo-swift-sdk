@@ -744,50 +744,32 @@ class IAFWebViewModel: KlaviyoWebViewModeling {
 
     // MARK: - Form Display Gating
 
-    /// Timeout for the host app to respond to a `formWillDisplay` continuation before failing open.
-    /// Onsite's four-second deadline includes bridge delivery; the host decision budget remains three seconds.
+    /// Timeout for a bridge handler to resolve a display request before allowing it.
     static let formWillOpenTimeoutSeconds: UInt64 = 3
 
     @MainActor
     private func handleFormWillOpenQuery(formId: String, formName: String, formType: String) {
-        let hasHandler = IAFPresentationManager.shared.hasFormLifecycleHandler
-
-        guard hasHandler else {
+        let form = FormWillDisplay(formId: formId, formName: formName, formType: formType)
+        switch IAFPresentationManager.shared.formDisplayHandler {
+        case nil:
             sendFormWillOpenContinuation(formId: formId, allowed: true)
-            return
-        }
-
-        var timeoutTask: Task<Void, Never>?
-
-        let continuation = FormDisplayContinuation { [weak self] allowed in
-            timeoutTask?.cancel()
-            Task { @MainActor [weak self] in
+        case let .synchronous(handler):
+            sendFormWillOpenContinuation(formId: formId, allowed: handler(form))
+        case let .bridge(handler):
+            let reply = FormDisplayReply { [weak self] allowed in
                 self?.sendFormWillOpenContinuation(formId: formId, allowed: allowed)
             }
-        }
-
-        timeoutTask = Task {
-            try? await Task.sleep(nanoseconds: Self.formWillOpenTimeoutSeconds * 1_000_000_000)
-            guard !Task.isCancelled else { return }
-            if continuation.hasResponded { return }
-            if #available(iOS 14.0, *) {
-                Logger.webViewLogger.warning(
-                    """
-                    formWillDisplay continuation timed out for form \(formId, privacy: .public); failing open
-                    """
-                )
+            let timeout = Task {
+                try? await Task.sleep(nanoseconds: Self.formWillOpenTimeoutSeconds * 1_000_000_000)
+                guard !Task.isCancelled else { return }
+                if #available(iOS 14.0, *) {
+                    Logger.webViewLogger.warning("Form display bridge reply timed out for \(formId, privacy: .public)")
+                }
+                reply.resolve(true)
             }
-            continuation.accept()
+            reply.onFinished { timeout.cancel() }
+            handler(form, reply)
         }
-
-        let event = FormLifecycleEvent.formWillDisplay(
-            formId: formId,
-            formName: formName,
-            formType: formType,
-            continuation: continuation
-        )
-
-        IAFPresentationManager.shared.invokeLifecycleHandler(for: event)
     }
 
     @MainActor
