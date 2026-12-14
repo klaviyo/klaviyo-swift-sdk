@@ -134,12 +134,23 @@ jobs:
         if: (success() || failure()) && steps.version_check.outcome != 'failure'
         run: ./scripts/spm-verify.sh "$TAG" "$RUNNER_TEMP/spm-verify"
 
+      - name: Create klaviyo-mage token
+        id: app-token
+        if: success() && !contains(env.TAG, '-')
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.MAGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MAGE_APP_PRIVATE_KEY }}
+          owner: klaviyo
+          repositories: klaviyo-ios-test-app
+          permission-contents: write
+
       - name: Dispatch SDK bump to iOS test app
         id: test_app_dispatch
         if: success()
         continue-on-error: true
         env:
-          GH_TOKEN: ${{ secrets.X_REPO_PAT }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           if [[ "$TAG" == *-* ]]; then
             echo "Prerelease tag $TAG, skipping test app bump."
@@ -190,7 +201,8 @@ jobs:
             {
               version_check: ["Version check", true],
               ci_check: ["iOS SDK CI check", true],
-              build: ["SPM resolve and build", false]
+              build: ["SPM resolve and build", false],
+              "app-token": ["Create klaviyo-mage token", false]
             } as $names
             | ([to_entries[] | select(.value.conclusion == "failure" and ($names[.key] != null))][0].key) as $key
             | if $key == null then "name=unknown step\ngate=false" else "name=\($names[$key][0])\ngate=\($names[$key][1])" end
