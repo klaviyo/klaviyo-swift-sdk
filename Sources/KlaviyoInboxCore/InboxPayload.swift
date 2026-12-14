@@ -21,16 +21,19 @@ package enum InboxPayload {
         return nil
     }
 
-    /// Like `string`, but nested dictionaries and arrays become compact sorted JSON. `nil` for null.
+    /// Like `string`, but nested dictionaries and arrays become compact JSON. `nil` for null.
+    ///
+    /// The text is the same on every platform, so it is written here and not by `JSONSerialization`, whose
+    /// `.sortedKeys` order is the OS's own collation (numeric and case-insensitive: `a2` before `a10`, `a`
+    /// before `B`) and not a rule Android can follow.
+    /// - Object keys are in Unicode code point order, which is UTF-8 byte order: `A` before `a`, `a10` before `a2`.
+    /// - Strings escape only `"`, `\` and control characters (below U+0020). `/` and non-ASCII are written as is.
+    /// - A number is its `NSNumber.stringValue`, as at the top level, and a boolean is `true` or `false`.
+    /// - A null inside a nested value is kept as `null`.
     package static func stringified(_ value: Any?) -> String? {
         guard let value, !(value is NSNull) else { return nil }
         if let string = string(value) { return string }
-        let safe = jsonSafe(value)
-        guard JSONSerialization.isValidJSONObject(safe),
-              let data = try? JSONSerialization.data(withJSONObject: safe, options: [.sortedKeys]) else {
-            return "\(value)"
-        }
-        return String(data: data, encoding: .utf8)
+        return compactJSON(jsonSafe(value))
     }
 
     package static func int(_ value: Any?) -> Int? {
@@ -119,6 +122,47 @@ package enum InboxPayload {
         default:
             return "\(value)"
         }
+    }
+
+    /// Compact JSON for a value `jsonSafe` produced. See `stringified` for the rules.
+    private static func compactJSON(_ value: Any) -> String {
+        switch value {
+        case let dictionary as [String: Any]:
+            let members = dictionary.keys
+                .sorted { Array($0.utf8).lexicographicallyPrecedes(Array($1.utf8)) }
+                .map { "\(quoted($0)):\(compactJSON(dictionary[$0] ?? NSNull()))" }
+            return "{" + members.joined(separator: ",") + "}"
+        case let array as [Any]:
+            return "[" + array.map(compactJSON).joined(separator: ",") + "]"
+        case let string as String:
+            return quoted(string)
+        case let number as NSNumber:
+            if CFGetTypeID(number) == CFBooleanGetTypeID() { return number.boolValue ? "true" : "false" }
+            return number.stringValue
+        case is NSNull:
+            return "null"
+        default:
+            return quoted("\(value)")
+        }
+    }
+
+    /// A JSON string literal that escapes only what JSON requires: `"`, `\` and control characters.
+    private static func quoted(_ string: String) -> String {
+        var result = "\""
+        for scalar in string.unicodeScalars {
+            switch scalar {
+            case "\"": result += "\\\""
+            case "\\": result += "\\\\"
+            case "\u{08}": result += "\\b"
+            case "\u{0C}": result += "\\f"
+            case "\n": result += "\\n"
+            case "\r": result += "\\r"
+            case "\t": result += "\\t"
+            case _ where scalar.value < 0x20: result += String(format: "\\u%04x", scalar.value)
+            default: result.unicodeScalars.append(scalar)
+            }
+        }
+        return result + "\""
     }
 
     /// `JSONSerialization.data` raises an Objective-C exception on invalid input, which Swift cannot

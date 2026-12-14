@@ -34,6 +34,49 @@ struct InboxPayloadTests {
         #expect(InboxPayload.stringified(NSNull()) == nil)
     }
 
+    // The cases below pin the nested-value text that Android must produce too. Keep the expected strings in
+    // step with the Android `InboxStringMapTest` fixtures.
+
+    @Test
+    func stringifiedSortsNestedKeysByCodePointNotByFoundationCollation() {
+        // Foundation's `.sortedKeys` would write a2 before a10 and a before A; code point order does not.
+        #expect(InboxPayload.stringified(["a10": 1, "a2": 2]) == #"{"a10":1,"a2":2}"#)
+        let items = InboxPayload.stringified(["item10": 1, "item9": 2, "item1": 3])
+        #expect(items == #"{"item1":3,"item10":1,"item9":2}"#)
+        #expect(InboxPayload.stringified(["b": 1, "B": 2, "a": 3, "A": 4]) == #"{"A":4,"B":2,"a":3,"b":1}"#)
+        #expect(InboxPayload.stringified(["é": 1, "z": 2, "e": 3]) == #"{"e":3,"z":2,"é":1}"#)
+        #expect(InboxPayload.stringified(["_x": 1, "1": 2, "a": 3, "-": 4]) == #"{"-":4,"1":2,"_x":1,"a":3}"#)
+    }
+
+    @Test
+    func stringifiedOrdersASupplementaryCharacterAfterABasicOneByCodePoint() {
+        // U+1F600 is above U+FFFD by code point, but below it in UTF-16 (a surrogate pair starts at U+D800).
+        #expect(InboxPayload.stringified(["\u{1F600}": 1, "\u{FFFD}": 2]) == "{\"\u{FFFD}\":2,\"\u{1F600}\":1}")
+    }
+
+    @Test
+    func stringifiedSortsKeysInsideArraysAndDeeperObjects() {
+        let value: [Any] = [["b": 1, "a": 2], ["d": ["z": 1, "y": 2]]]
+        #expect(InboxPayload.stringified(value) == #"[{"a":2,"b":1},{"d":{"y":2,"z":1}}]"#)
+    }
+
+    @Test
+    func stringifiedEscapesOnlyWhatJSONRequires() {
+        #expect(InboxPayload.stringified(["u": "a/b"]) == #"{"u":"a/b"}"#)
+        #expect(InboxPayload.stringified(["u": "café 😀"]) == #"{"u":"café 😀"}"#)
+        #expect(InboxPayload.stringified(["u": "say \"hi\" \\ now"]) == #"{"u":"say \"hi\" \\ now"}"#)
+        #expect(InboxPayload.stringified(["u": "a\nb\tc\u{01}"]) == #"{"u":"a\nb\tc\u0001"}"#)
+        // A key is quoted the same way.
+        #expect(InboxPayload.stringified(["a/b": 1]) == #"{"a/b":1}"#)
+    }
+
+    @Test
+    func stringifiedWritesNestedNumbersAndBooleansLikeTheTopLevelOnes() {
+        let nested = InboxPayload.stringified(["n": 1.0, "d": 0.1, "i": 3, "t": true, "f": false, "z": NSNull()])
+        #expect(nested == #"{"d":0.1,"f":false,"i":3,"n":1,"t":true,"z":null}"#)
+        #expect(InboxPayload.string(0.1) == "0.1")
+    }
+
     @Test
     func intAcceptsIntDoubleNumericStringAndRejectsJunk() {
         #expect(InboxPayload.int(3) == 3)
