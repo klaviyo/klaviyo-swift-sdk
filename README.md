@@ -1160,9 +1160,9 @@ KlaviyoSDK().unregisterGeofencing()
 
 ## Mobile Inbox
 
-> Mobile Inbox is available in SDK version [5.7.0](https://github.com/klaviyo/klaviyo-swift-sdk/releases/tag/5.7.0) and higher.
+> Mobile Inbox is available in SDK version [5.8.0](https://github.com/klaviyo/klaviyo-swift-sdk/releases/tag/5.8.0) and higher.
 
-Mobile Inbox keeps the Klaviyo push notifications delivered to a device in an on-device inbox, so your app can show them in its own UI after the notification has left the notification center. The SDK captures each push, stores it locally (up to 100 messages per company, newest kept), and gives you the messages along with read and archived state. The SDK does not provide inbox UI, and it does not open a message's destination for you.
+Mobile Inbox keeps the Klaviyo push notifications delivered to a device in an on-device inbox, so your app can show them in its own UI after the notification has left the notification center. The SDK captures each push, stores it locally (up to 100 messages per company, newest kept), and gives you the messages along with read and archived state. If the push carries an `expires_at` time, the SDK removes the message once that time has passed and never returns it from a read or a count; a message without one stays until the newest-100 limit removes it. The SDK does not provide inbox UI, and it does not open a message's destination for you.
 
 ### Setup
 
