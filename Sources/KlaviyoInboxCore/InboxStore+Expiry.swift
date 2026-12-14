@@ -22,7 +22,7 @@ extension InboxStore {
     ///
     /// Finds the object IDs first, then removes them with one batch delete, the way ``trim`` does, so no
     /// message is loaded. Nothing is written when none has expired.
-    static func purgeExpired(at date: Date, in context: NSManagedObjectContext) throws -> Int {
+    private static func deleteExpired(at date: Date, in context: NSManagedObjectContext) throws -> Int {
         let key = InboxStoreModel.Key.expiresAt
         let request = NSFetchRequest<NSManagedObjectID>(entityName: InboxStoreModel.entityName)
         request.resultType = .managedObjectIDResultType
@@ -41,13 +41,13 @@ extension InboxStore {
         return deleted.count
     }
 
-    /// Purges what has expired at `date` and posts the change signal when it removed any. A failure is logged
-    /// and not thrown: the purge never keeps a read or a capture from completing, and the not-expired
+    /// Removes the messages that have expired at `date`, posts the change signal when it removed any, and returns
+    /// how many it removed. A failure is logged and not thrown: the purge never keeps a read or a capture from completing, and the not-expired
     /// predicate on every query keeps an unpurged message out of the results.
     @discardableResult
-    func purgeExpiredQuietly(at date: Date, in context: NSManagedObjectContext) -> Int {
+    func purgeExpired(at date: Date, in context: NSManagedObjectContext) -> Int {
         do {
-            let removed = try Self.purgeExpired(at: date, in: context)
+            let removed = try Self.deleteExpired(at: date, in: context)
             if removed > 0 { changeSignal.post() }
             return removed
         } catch {

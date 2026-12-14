@@ -58,7 +58,7 @@ extension InboxStore {
         let current = now()
         return try await perform { context in
             defer { context.reset() }
-            self.purgeExpiredQuietly(at: current, in: context)
+            self.purgeExpired(at: current, in: context)
             typealias Key = InboxStoreModel.Key
             let request = NSFetchRequest<NSManagedObject>(entityName: InboxStoreModel.entityName)
             var predicates = [NSPredicate(format: "%K == %@", Key.companyID, companyID), Self.notExpired(at: current)]
@@ -102,7 +102,7 @@ extension InboxStore {
         let current = now()
         return try await perform { context in
             defer { context.reset() }
-            self.purgeExpiredQuietly(at: current, in: context)
+            self.purgeExpired(at: current, in: context)
             let request = NSFetchRequest<NSManagedObject>(entityName: InboxStoreModel.entityName)
             var predicates = [
                 Self.notExpired(at: current),

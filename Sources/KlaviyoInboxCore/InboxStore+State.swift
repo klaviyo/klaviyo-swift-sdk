@@ -214,7 +214,7 @@ extension InboxStore {
         let current = now()
         return try await perform { context in
             defer { context.reset() }
-            self.purgeExpiredQuietly(at: current, in: context)
+            self.purgeExpired(at: current, in: context)
             guard let object = try Self.message(id: id, companyID: companyID, at: current, in: context) else {
                 return nil
             }

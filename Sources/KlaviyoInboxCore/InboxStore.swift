@@ -83,7 +83,7 @@ package final class InboxStore: InboxCapturing, @unchecked Sendable {
                 // capture trims everything beyond the limit. Expired messages go first, so they never count
                 // against the limit. A push that arrives already expired is removed here too.
                 if result == .captured {
-                    self.purgeExpiredQuietly(at: self.now(), in: context)
+                    self.purgeExpired(at: self.now(), in: context)
                     do {
                         try Self.trim(companyID: companyID, keeping: self.maxMessages, in: context)
                     } catch {
@@ -160,7 +160,7 @@ package final class InboxStore: InboxCapturing, @unchecked Sendable {
         let current = now()
         return try await perform { context in
             defer { context.reset() }
-            self.purgeExpiredQuietly(at: current, in: context)
+            self.purgeExpired(at: current, in: context)
             let request = NSFetchRequest<NSManagedObject>(entityName: InboxStoreModel.entityName)
             request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
                 NSPredicate(format: "%K == %@", InboxStoreModel.Key.transmissionID, id),
@@ -257,7 +257,7 @@ package final class InboxStore: InboxCapturing, @unchecked Sendable {
                     // The purge runs when the store opens, in this process and in the Notification Service
                     // Extension alike, on the same queue and ahead of the caller's own work.
                     if try self.loadIfNeeded(stack) {
-                        self.purgeExpiredQuietly(at: self.now(), in: stack.context)
+                        self.purgeExpired(at: self.now(), in: stack.context)
                     }
                     return try work(stack.context)
                 })
