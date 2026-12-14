@@ -442,7 +442,7 @@ private struct InboxDetailView: View {
 
     /// The buttons a push carried. Other kinds of message have none.
     private var actions: [InboxAction] {
-        guard case .push(let push) = message.content else { return [] }
+        guard case let .push(push) = message.content else { return [] }
         return push.actions
     }
 
