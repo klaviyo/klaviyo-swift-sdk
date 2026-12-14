@@ -17,9 +17,15 @@ extension InboxStore {
     @discardableResult
     package func clear(companyID: String, types: InboxTypeScope? = nil) async throws -> Int {
         guard !types.matchesNothing else { return 0 }
+        let current = now()
         let removed = try await perform { context in
             defer { context.reset() }
-            var predicates = [NSPredicate(format: "%K == %@", InboxStoreModel.Key.companyID, companyID)]
+            // An expired message not yet purged is already gone as far as a host can tell, so it is neither
+            // removed nor counted here; the next purge removes it.
+            var predicates = [
+                NSPredicate(format: "%K == %@", InboxStoreModel.Key.companyID, companyID),
+                Self.notExpired(at: current)
+            ]
             if let typePredicate = types?.predicate {
                 predicates.append(typePredicate)
             }
