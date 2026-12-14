@@ -5,7 +5,7 @@
 //  Created by Andrew Balmer on 2/6/25.
 //
 
-@testable import KlaviyoForms
+@_spi(KlaviyoPrivate) @testable import KlaviyoForms
 @testable import KlaviyoSwift
 import KlaviyoCore
 import WebKit
@@ -770,9 +770,15 @@ final class IAFWebViewModelTests: XCTestCase {
     // MARK: - Form Will Open Query Tests
 
     @MainActor
-    func testFormWillOpenQueryNoHandler_FailsOpen() async throws {
-        // Given — no lifecycle handler registered (default state)
-        IAFPresentationManager.shared.unregisterFormLifecycleHandler()
+    func testFormWillOpenQueryWithOnlyLifecycleObserver_AllowsWithoutObserving() async throws {
+        var observed = false
+        IAFPresentationManager.shared.registerFormLifecycleHandler { event in
+            switch event {
+            case .formShown, .formDismissed, .formCtaClicked:
+                observed = true
+            }
+        }
+        defer { IAFPresentationManager.shared.unregisterFormLifecycleHandler() }
 
         let mockDelegate = MockIAFWebViewDelegate(viewModel: viewModel)
         viewModel.delegate = mockDelegate
@@ -793,11 +799,8 @@ final class IAFWebViewModelTests: XCTestCase {
         )
         viewModel.handleScriptMessage(scriptMessage)
 
-        // Allow the internal Task to complete
-        try await Task.sleep(nanoseconds: 100_000_000)
-
-        // Then — should send continuation with allowed: true (fail-open)
-        XCTAssertTrue(mockDelegate.evaluateJavaScriptCalled, "Should have evaluated JS to send continuation")
+        await mockDelegate.waitForScript(containing: "formWillOpenContinuation", timeout: 1)
+        XCTAssertFalse(observed)
         let script = try XCTUnwrap(mockDelegate.evaluatedScripts.first)
         XCTAssertTrue(
             script.contains("formWillOpenContinuation"),
@@ -808,9 +811,12 @@ final class IAFWebViewModelTests: XCTestCase {
     }
 
     @MainActor
-    func testFormWillOpenQueryWithoutDecision_FailsOpenBeforeOnsiteDeadline() async throws {
-        IAFPresentationManager.shared.registerFormLifecycleHandler { _ in }
-        defer { IAFPresentationManager.shared.unregisterFormLifecycleHandler() }
+    func testFormWillOpenQueryWithoutBridgeReply_AllowsAndCompletesTheReply() async throws {
+        var finished = false
+        IAFPresentationManager.shared.registerFormDisplayBridgeHandler { _, reply in
+            reply.onFinished { finished = true }
+        }
+        defer { IAFPresentationManager.shared.unregisterFormWillDisplayHandler() }
 
         let mockDelegate = MockIAFWebViewDelegate(viewModel: viewModel)
         viewModel.delegate = mockDelegate
@@ -828,48 +834,22 @@ final class IAFWebViewModelTests: XCTestCase {
 
         let script = try XCTUnwrap(mockDelegate.evaluatedScripts.first)
         XCTAssertTrue(script.contains("\"answer\":true") || script.contains("\"answer\" : true"))
+        XCTAssertTrue(finished)
     }
 
     @MainActor
-    func testFormWillOpenQueryWithHandler_CreatesContinuationAndInvokesHandler() async throws {
-        // Given
-        let handlerExpectation = XCTestExpectation(description: "Lifecycle handler should be invoked")
-        var receivedEvent: FormLifecycleEvent?
+    func testBridgeReplyDeliversTheFirstDecisionAndNotifiesCompletion() {
+        var decisions: [Bool] = []
+        let reply = FormDisplayReply { decisions.append($0) }
+        var completionCount = 0
+        reply.onFinished { completionCount += 1 }
 
-        IAFPresentationManager.shared.registerFormLifecycleHandler { event in
-            receivedEvent = event
-            handlerExpectation.fulfill()
-        }
+        reply.resolve(false)
+        reply.resolve(true)
+        reply.onFinished { completionCount += 1 }
 
-        // When
-        let scriptMessage = MockWKScriptMessage(
-            name: "KlaviyoNativeBridge",
-            body: """
-            {
-              "type": "formWillOpenQuery",
-              "data": {
-                "formId": "gated123",
-                "formName": "Gated Form",
-                "formType": "FULLSCREEN"
-              }
-            }
-            """
-        )
-        viewModel.handleScriptMessage(scriptMessage)
-
-        // Then
-        await fulfillment(of: [handlerExpectation], timeout: 5.0)
-        let event = try XCTUnwrap(receivedEvent)
-        if case let .formWillDisplay(formId, formName, formType, _) = event {
-            XCTAssertEqual(formId, "gated123")
-            XCTAssertEqual(formName, "Gated Form")
-            XCTAssertEqual(formType, "FULLSCREEN")
-        } else {
-            XCTFail("Expected formWillDisplay event, got \(event)")
-        }
-
-        // Cleanup
-        IAFPresentationManager.shared.unregisterFormLifecycleHandler()
+        XCTAssertEqual(decisions, [false])
+        XCTAssertEqual(completionCount, 2)
     }
 
     @MainActor
@@ -878,11 +858,13 @@ final class IAFWebViewModelTests: XCTestCase {
         let mockDelegate = MockIAFWebViewDelegate(viewModel: viewModel)
         viewModel.delegate = mockDelegate
 
-        IAFPresentationManager.shared.registerFormLifecycleHandler { event in
-            if case let .formWillDisplay(_, _, _, continuation) = event {
-                continuation.accept()
-            }
+        KlaviyoSDK().registerFormWillDisplayHandler { form in
+            XCTAssertEqual(form.formId, "json-test-123")
+            XCTAssertEqual(form.formName, "JSON Test")
+            XCTAssertEqual(form.formType, "POPUP")
+            return true
         }
+        defer { KlaviyoSDK().unregisterFormWillDisplayHandler() }
 
         // When
         let scriptMessage = MockWKScriptMessage(
@@ -900,8 +882,7 @@ final class IAFWebViewModelTests: XCTestCase {
         )
         viewModel.handleScriptMessage(scriptMessage)
 
-        // Allow the internal Tasks to complete
-        try await Task.sleep(nanoseconds: 200_000_000)
+        await mockDelegate.waitForScript(containing: "formWillOpenContinuation", timeout: 1)
 
         // Then
         XCTAssertTrue(mockDelegate.evaluateJavaScriptCalled)
@@ -909,9 +890,6 @@ final class IAFWebViewModelTests: XCTestCase {
         XCTAssertTrue(script.contains("formWillOpenContinuation"))
         XCTAssertTrue(script.contains("json-test-123"))
         XCTAssertTrue(script.contains("\"answer\":true") || script.contains("\"answer\" : true"))
-
-        // Cleanup
-        IAFPresentationManager.shared.unregisterFormLifecycleHandler()
     }
 
     @MainActor
@@ -928,11 +906,8 @@ final class IAFWebViewModelTests: XCTestCase {
             "form\u{2028}line\u{2029}separators"
         ]
 
-        IAFPresentationManager.shared.registerFormLifecycleHandler { event in
-            if case let .formWillDisplay(_, _, _, continuation) = event {
-                continuation.reject()
-            }
-        }
+        KlaviyoSDK().registerFormWillDisplayHandler { _ in false }
+        defer { KlaviyoSDK().unregisterFormWillDisplayHandler() }
 
         for formId in specialFormIds {
             mockDelegate.evaluatedScripts.removeAll()
@@ -959,7 +934,7 @@ final class IAFWebViewModelTests: XCTestCase {
             )
             viewModel.handleScriptMessage(scriptMessage)
 
-            try await Task.sleep(nanoseconds: 200_000_000)
+            await mockDelegate.waitForScript(containing: "formWillOpenContinuation", timeout: 1)
 
             XCTAssertTrue(mockDelegate.evaluateJavaScriptCalled,
                           "Should have sent JS for formId: \(formId)")
@@ -970,9 +945,6 @@ final class IAFWebViewModelTests: XCTestCase {
             XCTAssertTrue(script.contains("\"answer\":false") || script.contains("\"answer\" : false"),
                           "Script should contain answer:false for formId: \(formId)")
         }
-
-        // Cleanup
-        IAFPresentationManager.shared.unregisterFormLifecycleHandler()
     }
 }
 

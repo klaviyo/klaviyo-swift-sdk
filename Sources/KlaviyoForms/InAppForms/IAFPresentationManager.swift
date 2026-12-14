@@ -121,8 +121,25 @@ class IAFPresentationManager {
         formLifecycleHandler = nil
     }
 
-    var hasFormLifecycleHandler: Bool {
-        formLifecycleHandler != nil
+    // MARK: - Form Display Handler
+
+    enum FormDisplayHandler {
+        case synchronous((FormWillDisplay) -> Bool)
+        case bridge((FormWillDisplay, FormDisplayReply) -> Void)
+    }
+
+    private(set) var formDisplayHandler: FormDisplayHandler?
+
+    func registerFormWillDisplayHandler(_ handler: @escaping (FormWillDisplay) -> Bool) {
+        formDisplayHandler = .synchronous(handler)
+    }
+
+    func registerFormDisplayBridgeHandler(_ handler: @escaping (FormWillDisplay, FormDisplayReply) -> Void) {
+        formDisplayHandler = .bridge(handler)
+    }
+
+    func unregisterFormWillDisplayHandler() {
+        formDisplayHandler = nil
     }
 
     // MARK: - Registration State

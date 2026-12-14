@@ -188,6 +188,30 @@ extension KlaviyoSDKModule {
         return self
     }
 
+    /// Registers a synchronous handler that returns whether a form may display.
+    /// Returning `false` rejects the request. A later registration replaces the handler.
+    @MainActor
+    @discardableResult
+    public func registerFormWillDisplayHandler(_ handler: @escaping (FormWillDisplay) -> Bool) -> Self {
+        IAFPresentationManager.shared.registerFormWillDisplayHandler(handler)
+        return self
+    }
+
+    /// Removes the display handler. Subsequent display requests are allowed.
+    @MainActor
+    @discardableResult
+    public func unregisterFormWillDisplayHandler() -> Self {
+        IAFPresentationManager.shared.unregisterFormWillDisplayHandler()
+        return self
+    }
+
+    /// Registers a bridge handler that resolves each display request asynchronously.
+    @MainActor
+    @_spi(KlaviyoPrivate)
+    public func registerFormDisplayBridgeHandler(_ handler: @escaping (FormWillDisplay, FormDisplayReply) -> Void) {
+        IAFPresentationManager.shared.registerFormDisplayBridgeHandler(handler)
+    }
+
     /// Streams whether the app is registered for In-App Forms: the current state first, then
     /// every change, including when the SDK unregisters itself after a failed KlaviyoJS handshake.
     /// Each call returns an independent stream; cancel its iteration to stop observing.

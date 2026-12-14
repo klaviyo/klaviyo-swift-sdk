@@ -58,23 +58,19 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // STEP2: Setup Klaviyo SDK with api key
         KlaviyoSDK()
             .initialize(with: "YOUR_PUBLIC_API_KEY")
+            .registerFormWillDisplayHandler { form in
+                print("🎨 [Form Display] Form Will Display: \(form.formId)")
+                print("   Form Name: \(form.formName)")
+                print("   Form Type: \(form.formType)")
+                // Return false to block a form by ID:
+                // return form.formId != "FORM_ID_TO_BLOCK"
+                return true
+            }
             .registerForInAppForms(configuration: formsConfiguration()) // STEP2A: register for in app forms
             .registerGeofencing() // STEP2B: register for in geofencing
             .registerFormLifecycleHandler { event in
                 // STEP2C: [OPTIONAL] Register for form lifecycle events to track form interactions
-                // Track form interactions and accept or reject forms before display
-
                 switch event {
-                case let .formWillDisplay(_, _, formType, continuation):
-                    print("🎨 [Form Lifecycle] Form Will Display: \(event.formId)")
-                    print("   Form Name: \(event.formName)")
-                    print("   Form Type: \(formType)")
-                    // To block a form, uncomment this example and set your form ID:
-                    // if event.formId == "FORM_ID_TO_BLOCK" {
-                    //     continuation.reject()
-                    //     return
-                    // }
-                    continuation.accept()
                 case .formShown:
                     print("🎨 [Form Lifecycle] Form Shown: \(event.formId)")
                     print("   Form Name: \(event.formName)")
