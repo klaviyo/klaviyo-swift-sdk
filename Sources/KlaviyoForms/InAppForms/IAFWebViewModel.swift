@@ -556,6 +556,13 @@ class IAFWebViewModel: KlaviyoWebViewModeling {
                     )
                 }
             }
+        case let .formWillOpenQuery(formId, formName, formType):
+            if #available(iOS 14.0, *) {
+                Logger.webViewLogger.info(
+                    "Received 'formWillOpenQuery' event from KlaviyoJS for form: \(formId, privacy: .public)"
+                )
+            }
+            handleFormWillOpenQuery(formId: formId, formName: formName, formType: formType)
         case let .trackProfileEvent(data):
             guard let envelope = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let metricName = envelope["metric"] as? String, !metricName.isEmpty else {
@@ -733,6 +740,74 @@ class IAFWebViewModel: KlaviyoWebViewModeling {
             return
         }
         IAFPresentationManager.shared.invokeLifecycleHandler(for: makeEvent(formId, formName))
+    }
+
+    // MARK: - Form Display Gating
+
+    /// Timeout for a bridge handler to resolve a display request before allowing it.
+    static let formWillOpenTimeoutSeconds: UInt64 = 3
+
+    @MainActor
+    private func handleFormWillOpenQuery(formId: String, formName: String, formType: String) {
+        let form = FormWillDisplay(formId: formId, formName: formName, formType: formType)
+        switch IAFPresentationManager.shared.formDisplayHandler {
+        case nil:
+            sendFormWillOpenContinuation(formId: formId, allowed: true)
+        case let .synchronous(handler):
+            sendFormWillOpenContinuation(formId: formId, allowed: handler(form))
+        case let .bridge(handler):
+            let reply = FormDisplayReply { [weak self] allowed in
+                self?.sendFormWillOpenContinuation(formId: formId, allowed: allowed)
+            }
+            let timeout = Task {
+                try? await Task.sleep(nanoseconds: Self.formWillOpenTimeoutSeconds * 1_000_000_000)
+                guard !Task.isCancelled else { return }
+                if #available(iOS 14.0, *) {
+                    Logger.webViewLogger.warning("Form display bridge reply timed out for \(formId, privacy: .public)")
+                }
+                reply.resolve(true)
+            }
+            reply.onFinished { timeout.cancel() }
+            handler(form, reply)
+        }
+    }
+
+    @MainActor
+    private func sendFormWillOpenContinuation(formId: String, allowed: Bool) {
+        let script: String
+        do {
+            let detailJSON = try JSONSerialization.data(withJSONObject: ["formId": formId, "answer": allowed])
+            let detailString = String(data: detailJSON, encoding: .utf8)!
+            script = """
+            document.head.dispatchEvent(new CustomEvent('formWillOpenContinuation', \
+            { detail: \(detailString) }))
+            """
+        } catch {
+            if #available(iOS 14.0, *) {
+                Logger.webViewLogger.warning(
+                    "Failed to serialize formWillOpenContinuation detail: \(error). Failing open."
+                )
+            }
+            script = """
+            document.head.dispatchEvent(new CustomEvent('formWillOpenContinuation', \
+            { detail: { formId: '', answer: true } }))
+            """
+        }
+
+        Task { @MainActor in
+            do {
+                _ = try await delegate?.evaluateJavaScript(script)
+                if #available(iOS 14.0, *) {
+                    Logger.webViewLogger.debug(
+                        "Sent formWillOpenContinuation for \(formId, privacy: .public): allowed=\(allowed)"
+                    )
+                }
+            } catch {
+                if #available(iOS 14.0, *) {
+                    Logger.webViewLogger.warning("Failed to send formWillOpenContinuation: \(error)")
+                }
+            }
+        }
     }
 }
 

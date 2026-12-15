@@ -1108,6 +1108,18 @@ KlaviyoSDK().unregisterFormLifecycleHandler()
 
 **Note:** The handler is optional and does not affect normal form functionality. Forms will continue to display and track analytics in Klaviyo regardless of whether a handler is registered.
 
+### Controlling Form Display
+
+To decide whether an in-app form may display, register a separate handler before registering for forms. Return `true` to allow the request or `false` to reject it. The handler runs synchronously on the main thread.
+
+```swift
+KlaviyoSDK().registerFormWillDisplayHandler { form in
+    form.formId != "FORM_ID_TO_BLOCK"
+}
+```
+
+Removing the handler with `unregisterFormWillDisplayHandler()` allows subsequent display requests. It does not remove your lifecycle observer.
+
 ## Geofencing
 
 >  Geofencing support is available in SDK version 5.2.0 and higher.
