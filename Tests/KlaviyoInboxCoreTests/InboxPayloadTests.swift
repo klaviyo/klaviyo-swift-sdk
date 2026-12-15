@@ -38,8 +38,8 @@ struct InboxPayloadTests {
     // step with the Android `InboxStringMapTest` fixtures.
 
     @Test
-    func stringifiedSortsNestedKeysByCodePointNotByFoundationCollation() {
-        // Foundation's `.sortedKeys` would write a2 before a10 and a before A; code point order does not.
+    func stringifiedSortsNestedKeysByUTF16UnitNotByFoundationCollation() {
+        // Foundation's `.sortedKeys` would write a2 before a10 and a before A; UTF-16 order does not.
         #expect(InboxPayload.stringified(["a10": 1, "a2": 2]) == #"{"a10":1,"a2":2}"#)
         let items = InboxPayload.stringified(["item10": 1, "item9": 2, "item1": 3])
         #expect(items == #"{"item1":3,"item10":1,"item9":2}"#)
@@ -49,9 +49,10 @@ struct InboxPayloadTests {
     }
 
     @Test
-    func stringifiedOrdersASupplementaryCharacterAfterABasicOneByCodePoint() {
+    func stringifiedOrdersASupplementaryCharacterBeforeAHighBasicOneByUTF16Unit() {
         // U+1F600 is above U+FFFD by code point, but below it in UTF-16 (a surrogate pair starts at U+D800).
-        #expect(InboxPayload.stringified(["\u{1F600}": 1, "\u{FFFD}": 2]) == "{\"\u{FFFD}\":2,\"\u{1F600}\":1}")
+        // Android sorts by UTF-16 unit, so this is the order it writes too.
+        #expect(InboxPayload.stringified(["\u{1F600}": 1, "\u{FFFD}": 2]) == "{\"\u{1F600}\":1,\"\u{FFFD}\":2}")
     }
 
     @Test

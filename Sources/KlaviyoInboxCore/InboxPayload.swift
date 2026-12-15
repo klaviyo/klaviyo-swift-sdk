@@ -26,7 +26,7 @@ package enum InboxPayload {
     /// The text is the same on every platform, so it is written here and not by `JSONSerialization`, whose
     /// `.sortedKeys` order is the OS's own collation (numeric and case-insensitive: `a2` before `a10`, `a`
     /// before `B`) and not a rule Android can follow.
-    /// - Object keys are in Unicode code point order, which is UTF-8 byte order: `A` before `a`, `a10` before `a2`.
+    /// - Object keys are in UTF-16 code unit order, as Kotlin's `String` sort is: `A` before `a`, `a10` before `a2`.
     /// - Strings escape only `"`, `\` and control characters (below U+0020). `/` and non-ASCII are written as is.
     /// - A number is its `NSNumber.stringValue`, as at the top level, and a boolean is `true` or `false`.
     /// - A null inside a nested value is kept as `null`.
@@ -129,7 +129,7 @@ package enum InboxPayload {
         switch value {
         case let dictionary as [String: Any]:
             let members = dictionary.keys
-                .sorted { Array($0.utf8).lexicographicallyPrecedes(Array($1.utf8)) }
+                .sorted { Array($0.utf16).lexicographicallyPrecedes(Array($1.utf16)) }
                 .map { "\(quoted($0)):\(compactJSON(dictionary[$0] ?? NSNull()))" }
             return "{" + members.joined(separator: ",") + "}"
         case let array as [Any]:
