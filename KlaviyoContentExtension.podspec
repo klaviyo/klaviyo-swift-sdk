@@ -15,7 +15,7 @@ Pod::Spec.new do |s|
   s.platform = :ios
   s.ios.deployment_target = '13.0'
   s.source_files = 'Sources/KlaviyoContentExtension/**/*.swift'
-  s.frameworks = 'UserNotifications', 'UserNotificationsUI'
+  s.frameworks = 'UserNotifications', 'UserNotificationsUI', 'SwiftUI'
   s.pod_target_xcconfig = { 'OTHER_SWIFT_FLAGS' => '-package-name KlaviyoSwiftExtension' }
   s.dependency     'KlaviyoSwiftExtension', '~> 5.6.0'
 end

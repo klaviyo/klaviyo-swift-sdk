@@ -23,7 +23,7 @@ struct CarouselLayout: Equatable {
     /// - Parameters:
     ///   - cards: The cards to show
     ///   - fullTextHeight: The height of a title line plus the maximum description lines at the
-    ///     current text size, from ``CarouselCardView/textHeight(for:)``
+    ///     current text size, from ``CarouselMetrics/textHeight(for:)``
     init(cards: [CarouselCard], fullTextHeight: CGFloat) {
         cardCount = cards.count
         let anyText = cards.contains { $0.definition.title != nil || $0.definition.description != nil }
