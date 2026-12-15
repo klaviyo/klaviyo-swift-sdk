@@ -4,6 +4,7 @@
 
 import KlaviyoSwiftExtension
 import OSLog
+import SwiftUI
 import UIKit
 import UserNotifications
 import UserNotificationsUI
@@ -35,6 +36,11 @@ open class KlaviyoCarouselViewController: UIViewController, UNNotificationConten
     private var layout = CarouselLayout(cards: [], fullTextHeight: 0)
     private var requestIdentifier = ""
     private var imageLoad = CarouselImageLoadToken()
+    /// SPIKE: on iOS 14+ the body is a hosted SwiftUI tree; its model is `CarouselBodyModel`.
+    private var hostedModel: AnyObject?
+    /// SPIKE: test seam to force the UIKit body on iOS 14+ for A/B measurement.
+    var prefersHostedBody = true
+    private var hostingController: UIViewController?
 
     /// The serial queue card images decode on, one at a time in card order, so the extension holds at
     /// most one decode in memory. Overridable for tests.
@@ -63,6 +69,11 @@ open class KlaviyoCarouselViewController: UIViewController, UNNotificationConten
 
     override open func viewDidLoad() {
         super.viewDidLoad()
+
+        if #available(iOS 14.0, *), prefersHostedBody {
+            installHostedBody()
+            return
+        }
 
         scrollView.isPagingEnabled = true
         scrollView.showsHorizontalScrollIndicator = false
@@ -126,10 +137,42 @@ open class KlaviyoCarouselViewController: UIViewController, UNNotificationConten
 
     // MARK: - Private Methods
 
+    @available(iOS 14.0, *)
+    private func installHostedBody() {
+        let model = CarouselBodyModel()
+        model.onTap = { [weak self] card in self?.tap(card) }
+        hostedModel = model
+        CarouselHostingController.configureAppearance()
+        let host = CarouselHostingController(rootView: CarouselBodyView(model: model))
+        host.view.backgroundColor = .clear
+        addChild(host)
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(host.view)
+        NSLayoutConstraint.activate([
+            host.view.topAnchor.constraint(equalTo: view.topAnchor),
+            host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
+        host.didMove(toParent: self)
+        hostingController = host
+    }
+
     func show(_ cards: [CarouselCard]) {
         loadViewIfNeeded()
         let traits = traitCollection
         layout = CarouselLayout(cards: cards, fullTextHeight: CarouselCardView.textHeight(for: traits))
+
+        if #available(iOS 14.0, *), let model = hostedModel as? CarouselBodyModel {
+            model.cards = cards
+            model.images = [:]
+            model.page = 0
+            model.textHeight = layout.textHeight
+            let width = view.bounds.width
+            preferredContentSize = CGSize(width: width, height: cards.isEmpty ? 0 : layout.contentHeight(forWidth: width))
+            loadImages(for: cards, cardWidth: width)
+            return
+        }
 
         cardViews.forEach { $0.removeFromSuperview() }
         cardViews = cards.enumerated().map { index, card in
@@ -188,6 +231,10 @@ open class KlaviyoCarouselViewController: UIViewController, UNNotificationConten
             if #available(iOS 14.0, *) {
                 Logger.carousel.debug("Card \(position) image couldn't be decoded; showing a placeholder.")
             }
+            return
+        }
+        if #available(iOS 14.0, *), let model = hostedModel as? CarouselBodyModel {
+            model.images[position] = image
             return
         }
         cardViews.first { $0.card.position == position }?.image = image
