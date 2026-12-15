@@ -34,8 +34,7 @@ struct InboxPayloadTests {
         #expect(InboxPayload.stringified(NSNull()) == nil)
     }
 
-    // The cases below pin the nested-value text that Android must produce too. Keep the expected strings in
-    // step with the Android `InboxStringMapTest` fixtures.
+    // The cases below pin the exact nested-value text, which must not change between releases or platforms.
 
     @Test
     func stringifiedSortsNestedKeysByUTF16UnitNotByFoundationCollation() {
@@ -51,7 +50,6 @@ struct InboxPayloadTests {
     @Test
     func stringifiedOrdersASupplementaryCharacterBeforeAHighBasicOneByUTF16Unit() {
         // U+1F600 is above U+FFFD by code point, but below it in UTF-16 (a surrogate pair starts at U+D800).
-        // Android sorts by UTF-16 unit, so this is the order it writes too.
         #expect(InboxPayload.stringified(["\u{1F600}": 1, "\u{FFFD}": 2]) == "{\"\u{1F600}\":1,\"\u{FFFD}\":2}")
     }
 

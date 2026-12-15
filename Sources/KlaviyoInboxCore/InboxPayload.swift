@@ -23,10 +23,9 @@ package enum InboxPayload {
 
     /// Like `string`, but nested dictionaries and arrays become compact JSON. `nil` for null.
     ///
-    /// The text is the same on every platform, so it is written here and not by `JSONSerialization`, whose
-    /// `.sortedKeys` order is the OS's own collation (numeric and case-insensitive: `a2` before `a10`, `a`
-    /// before `B`) and not a rule Android can follow.
-    /// - Object keys are in UTF-16 code unit order, as Kotlin's `String` sort is: `A` before `a`, `a10` before `a2`.
+    /// The text is written here and not by `JSONSerialization`, whose `.sortedKeys` order is the OS's own
+    /// collation (numeric and case-insensitive: `a2` before `a10`, `a` before `B`), not a fixed rule.
+    /// - Object keys are in UTF-16 code unit order: `A` before `a`, `a10` before `a2`.
     /// - Strings escape only `"`, `\` and control characters (below U+0020). `/` and non-ASCII are written as is.
     /// - A number is its `NSNumber.stringValue`, as at the top level, and a boolean is `true` or `false`.
     /// - A null inside a nested value is kept as `null`.
