@@ -79,6 +79,26 @@ struct CarouselImageLoaderTests {
     }
 
     @Test
+    func onePixelWideImageIsReturnedUncropped() throws {
+        // A 1x100 image has a whole-pixel crop width of 1 but a height of 0 at the 2:1 card ratio.
+        let url = try Fixtures.solidFile(size: CGSize(width: 1, height: 100), files: files)
+
+        let image = try #require(CarouselImageLoader.image(at: url, pixelSize: target, scale: 1))
+
+        #expect(image.size == CGSize(width: 1, height: 100))
+    }
+
+    @Test
+    func onePixelTallImageStillProducesAnImage() throws {
+        // A 100x1 image crops to 2x1 at the 2:1 card ratio.
+        let url = try Fixtures.solidFile(size: CGSize(width: 100, height: 1), files: files)
+
+        let image = try #require(CarouselImageLoader.image(at: url, pixelSize: target, scale: 1))
+
+        #expect(image.size.width >= 1 && image.size.height >= 1)
+    }
+
+    @Test
     func rotatedJPEGIsDecodedUpright() throws {
         // Stored 200x100 with its top 40 rows red. EXIF orientation 6 displays it rotated 90° clockwise,
         // as 100x200 with the red on the right.
