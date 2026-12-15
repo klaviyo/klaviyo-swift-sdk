@@ -145,58 +145,20 @@ package enum InboxPayload {
         }
     }
 
-    /// A number as text, the same at the top level and inside a nested value. An integer is its digits.
-    /// A double is the shortest text that reads back as the same double, with no exponent and no trailing
-    /// zeros: `1e21` is `1000000000000000000000`, `1e-5` is `0.00001`, `1.0` is `1` and `-0.0` is `0`.
-    /// A boolean keeps `NSNumber.stringValue` (`1` or `0`).
+    /// A number as text, the same at the top level and inside a nested value. An integer or a boolean is
+    /// `NSNumber.stringValue`. A double is the shortest text that reads back as the same double, with no
+    /// exponent: `1e21` is `1000000000000000000000`, `1e-5` is `0.00001` and `1.0` is `1`.
     ///
-    /// `NSNumber.stringValue` is not used for a double: it keeps 15 digits (`0.30000000000000004` becomes
-    /// `0.3`) and writes an exponent for large and small values, in Foundation's own format.
+    /// `stringValue` is not used for a double: it keeps 15 digits (`0.30000000000000004` becomes `0.3`) and
+    /// writes an exponent in Foundation's own format. A double `Decimal` cannot hold, such as `1e300`, falls
+    /// back to `stringValue`.
     private static func numberText(_ number: NSNumber) -> String {
-        guard CFGetTypeID(number) != CFBooleanGetTypeID(), CFNumberIsFloatType(number) else {
+        guard CFGetTypeID(number) != CFBooleanGetTypeID(), CFNumberIsFloatType(number),
+              number.doubleValue.isFinite,
+              let decimal = Decimal(string: number.doubleValue.description) else {
             return number.stringValue
         }
-        let double = number.doubleValue
-        guard double.isFinite else { return number.stringValue }
-        return plainDecimal(double)
-    }
-
-    /// `Double.description` (the shortest round-trip text) with any exponent written out as plain digits.
-    private static func plainDecimal(_ double: Double) -> String {
-        if double == 0 { return "0" }
-        var text = double.description
-        let negative = text.hasPrefix("-")
-        if negative { text.removeFirst() }
-
-        var exponent = 0
-        if let marker = text.firstIndex(where: { $0 == "e" || $0 == "E" }) {
-            exponent = Int(text[text.index(after: marker)...]) ?? 0
-            text = String(text[..<marker])
-        }
-        let parts = text.split(separator: ".", omittingEmptySubsequences: false)
-        let whole = String(parts[0])
-        let fraction = parts.count > 1 ? String(parts[1]) : ""
-
-        // `digits` read with the decimal point `pointIndex` digits in. It can lie outside the digits.
-        let digits = whole + fraction
-        let pointIndex = whole.count + exponent
-        var integer: String
-        var decimals: String
-        if pointIndex <= 0 {
-            integer = "0"
-            decimals = String(repeating: "0", count: -pointIndex) + digits
-        } else if pointIndex >= digits.count {
-            integer = digits + String(repeating: "0", count: pointIndex - digits.count)
-            decimals = ""
-        } else {
-            integer = String(digits.prefix(pointIndex))
-            decimals = String(digits.dropFirst(pointIndex))
-        }
-        integer = String(integer.drop { $0 == "0" })
-        if integer.isEmpty { integer = "0" }
-        while decimals.hasSuffix("0") { decimals.removeLast() }
-
-        return (negative ? "-" : "") + integer + (decimals.isEmpty ? "" : "." + decimals)
+        return decimal.description
     }
 
     /// A JSON string literal that escapes only what JSON requires: `"`, `\` and control characters.
