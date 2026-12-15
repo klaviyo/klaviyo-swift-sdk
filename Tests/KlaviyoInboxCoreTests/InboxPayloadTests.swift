@@ -77,6 +77,43 @@ struct InboxPayloadTests {
     }
 
     @Test
+    func numbersAreTheShortestRoundTripDecimalWithNoExponent() throws {
+        // Parsed from JSON text, as a push payload arrives.
+        let cases: [(json: String, text: String)] = [
+            ("1e21", "1000000000000000000000"),
+            ("1e16", "10000000000000000"),
+            ("1e15", "1000000000000000"),
+            ("1e-5", "0.00001"),
+            ("1.0E-7", "0.0000001"),
+            ("0.30000000000000004", "0.30000000000000004"),
+            ("-0.0", "0"),
+            ("1.0", "1"),
+            ("1.5", "1.5"),
+            ("-2.50", "-2.5"),
+            ("0.1", "0.1"),
+            ("123456.789", "123456.789"),
+            ("5e-324", "0." + String(repeating: "0", count: 323) + "5"),
+            ("3", "3"),
+            ("-7", "-7")
+        ]
+        for (json, text) in cases {
+            let parsed = try #require(
+                JSONSerialization.jsonObject(with: Data("[\(json)]".utf8)) as? [Any]
+            )
+            #expect(InboxPayload.string(parsed[0]) == text, "top level \(json)")
+            #expect(InboxPayload.stringified(["n": parsed[0]]) == "{\"n\":\(text)}", "nested \(json)")
+        }
+    }
+
+    @Test
+    func integersKeepEveryDigitAndBooleansStayOneOrZero() {
+        #expect(InboxPayload.string(NSNumber(value: Int64.max)) == "9223372036854775807")
+        #expect(InboxPayload.string(NSNumber(value: UInt64.max)) == "18446744073709551615")
+        #expect(InboxPayload.string(true) == "1")
+        #expect(InboxPayload.string(false) == "0")
+    }
+
+    @Test
     func intAcceptsIntDoubleNumericStringAndRejectsJunk() {
         #expect(InboxPayload.int(3) == 3)
         #expect(InboxPayload.int(3.7) == 3)

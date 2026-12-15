@@ -17,7 +17,7 @@ package enum InboxPayload {
     /// A string, or a number rendered as one. `nil` for null, containers and everything else.
     package static func string(_ value: Any?) -> String? {
         if let string = value as? String { return string }
-        if let number = value as? NSNumber { return number.stringValue }
+        if let number = value as? NSNumber { return numberText(number) }
         return nil
     }
 
@@ -27,7 +27,7 @@ package enum InboxPayload {
     /// collation (numeric and case-insensitive: `a2` before `a10`, `a` before `B`), not a fixed rule.
     /// - Object keys are in UTF-16 code unit order: `A` before `a`, `a10` before `a2`.
     /// - Strings escape only `"`, `\` and control characters (below U+0020). `/` and non-ASCII are written as is.
-    /// - A number is its `NSNumber.stringValue`, as at the top level, and a boolean is `true` or `false`.
+    /// - A number is written as at the top level (see `numberText`), and a boolean is `true` or `false`.
     /// - A null inside a nested value is kept as `null`.
     package static func stringified(_ value: Any?) -> String? {
         guard let value, !(value is NSNull) else { return nil }
@@ -137,12 +137,66 @@ package enum InboxPayload {
             return quoted(string)
         case let number as NSNumber:
             if CFGetTypeID(number) == CFBooleanGetTypeID() { return number.boolValue ? "true" : "false" }
-            return number.stringValue
+            return numberText(number)
         case is NSNull:
             return "null"
         default:
             return quoted("\(value)")
         }
+    }
+
+    /// A number as text, the same at the top level and inside a nested value. An integer is its digits.
+    /// A double is the shortest text that reads back as the same double, with no exponent and no trailing
+    /// zeros: `1e21` is `1000000000000000000000`, `1e-5` is `0.00001`, `1.0` is `1` and `-0.0` is `0`.
+    /// A boolean keeps `NSNumber.stringValue` (`1` or `0`).
+    ///
+    /// `NSNumber.stringValue` is not used for a double: it keeps 15 digits (`0.30000000000000004` becomes
+    /// `0.3`) and writes an exponent for large and small values, in Foundation's own format.
+    private static func numberText(_ number: NSNumber) -> String {
+        guard CFGetTypeID(number) != CFBooleanGetTypeID(), CFNumberIsFloatType(number) else {
+            return number.stringValue
+        }
+        let double = number.doubleValue
+        guard double.isFinite else { return number.stringValue }
+        return plainDecimal(double)
+    }
+
+    /// `Double.description` (the shortest round-trip text) with any exponent written out as plain digits.
+    private static func plainDecimal(_ double: Double) -> String {
+        if double == 0 { return "0" }
+        var text = double.description
+        let negative = text.hasPrefix("-")
+        if negative { text.removeFirst() }
+
+        var exponent = 0
+        if let marker = text.firstIndex(where: { $0 == "e" || $0 == "E" }) {
+            exponent = Int(text[text.index(after: marker)...]) ?? 0
+            text = String(text[..<marker])
+        }
+        let parts = text.split(separator: ".", omittingEmptySubsequences: false)
+        let whole = String(parts[0])
+        let fraction = parts.count > 1 ? String(parts[1]) : ""
+
+        // `digits` read with the decimal point `pointIndex` digits in. It can lie outside the digits.
+        let digits = whole + fraction
+        let pointIndex = whole.count + exponent
+        var integer: String
+        var decimals: String
+        if pointIndex <= 0 {
+            integer = "0"
+            decimals = String(repeating: "0", count: -pointIndex) + digits
+        } else if pointIndex >= digits.count {
+            integer = digits + String(repeating: "0", count: pointIndex - digits.count)
+            decimals = ""
+        } else {
+            integer = String(digits.prefix(pointIndex))
+            decimals = String(digits.dropFirst(pointIndex))
+        }
+        integer = String(integer.drop { $0 == "0" })
+        if integer.isEmpty { integer = "0" }
+        while decimals.hasSuffix("0") { decimals.removeLast() }
+
+        return (negative ? "-" : "") + integer + (decimals.isEmpty ? "" : "." + decimals)
     }
 
     /// A JSON string literal that escapes only what JSON requires: `"`, `\` and control characters.
