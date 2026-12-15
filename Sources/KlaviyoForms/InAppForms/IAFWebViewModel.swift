@@ -22,6 +22,7 @@ class IAFWebViewModel: KlaviyoWebViewModeling {
     private static let maxIdentityTokenFetchAttempts = 3
 
     weak var delegate: KlaviyoWebViewDelegate?
+    var onLoadFailure: (@MainActor () -> Void)?
     private(set) var hasCompletedHandshake = false
     private var isInvalidated = false
 
@@ -81,6 +82,11 @@ class IAFWebViewModel: KlaviyoWebViewModeling {
             script.id = 'klaviyoJS';
             script.type = 'text/javascript';
             script.src = \(String(describing: apiURL).javaScriptStringLiteral);
+            script.onerror = function() {
+                window.webkit.messageHandlers.KlaviyoNativeBridge.postMessage(
+                    JSON.stringify({type: 'abort', data: {reason: 'Unable to load klaviyo.js'}})
+                );
+            };
             document.head.appendChild(script)
         """
 
@@ -465,6 +471,12 @@ class IAFWebViewModel: KlaviyoWebViewModeling {
     @MainActor
     func handleNavigationEvent(_ event: WKNavigationEvent) {
         guard !isInvalidated else { return }
+        switch event {
+        case .didFailNavigation, .didFailProvisionalNavigation, .webContentProcessTerminated:
+            if !hasCompletedHandshake { onLoadFailure?() }
+        default:
+            break
+        }
         if #available(iOS 14.0, *) {
             Logger.webViewLogger.debug("Received navigation event: \(event.rawValue)")
         }
@@ -638,10 +650,15 @@ class IAFWebViewModel: KlaviyoWebViewModeling {
             if #available(iOS 14.0, *) {
                 Logger.webViewLogger.info("Received 'abort' event from KlaviyoJS with reason: \(reason, privacy: .public)")
             }
-            formLifecycleContinuation.yield(.abort)
+            if !hasCompletedHandshake, let onLoadFailure {
+                onLoadFailure()
+            } else {
+                formLifecycleContinuation.yield(.abort)
+            }
         case .handShook:
             guard !hasCompletedHandshake else { return }
             hasCompletedHandshake = true
+            onLoadFailure = nil
             if #available(iOS 14.0, *) {
                 Logger.webViewLogger.info("Successful handshake with JS")
             }
@@ -685,6 +702,7 @@ class IAFWebViewModel: KlaviyoWebViewModeling {
     @MainActor
     func invalidate() {
         isInvalidated = true
+        onLoadFailure = nil
         profileUpdatesCancellable?.cancel()
         profileUpdatesCancellable = nil
         profileUpdateTask?.cancel()

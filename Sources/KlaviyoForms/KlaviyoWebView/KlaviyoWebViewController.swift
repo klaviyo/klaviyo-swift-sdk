@@ -259,6 +259,7 @@ extension KlaviyoWebViewController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
+        guard (error as NSError).code != NSURLErrorCancelled else { return }
         viewModel.handleNavigationEvent(.didFailProvisionalNavigation)
     }
 
@@ -267,7 +268,25 @@ extension KlaviyoWebViewController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
+        guard (error as NSError).code != NSURLErrorCancelled else { return }
         viewModel.handleNavigationEvent(.didFailNavigation)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        viewModel.handleNavigationEvent(.webContentProcessTerminated)
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationResponse: WKNavigationResponse
+    ) async -> WKNavigationResponsePolicy {
+        if navigationResponse.isForMainFrame,
+           let response = navigationResponse.response as? HTTPURLResponse,
+           response.statusCode >= 400 {
+            viewModel.handleNavigationEvent(.didFailNavigation)
+            return .cancel
+        }
+        return .allow
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {

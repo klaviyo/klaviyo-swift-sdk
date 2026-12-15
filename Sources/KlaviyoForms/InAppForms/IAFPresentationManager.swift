@@ -65,6 +65,7 @@ class IAFPresentationManager {
     private var rebuildTask: Task<Void, Never>?
     private var attemptReplayWindow: TimeInterval = 10
     private var attemptAssetSource: String?
+    private var attemptFailureHandler: (() -> Void)?
     private var attemptIsPending = false
     private var attemptTimeout: TimeInterval = NetworkSession.networkTimeout.seconds
 
@@ -241,6 +242,7 @@ class IAFPresentationManager {
         let configuration = configuration ?? InAppFormsConfig()
         attemptReplayWindow = configuration.eventReplayWindow
         attemptAssetSource = assetSource
+        attemptFailureHandler = configuration.onFailure
         attemptIsPending = true
         attemptTimeout = configuration.loadTimeout ?? handshakeTimeout
     }
@@ -318,6 +320,10 @@ class IAFPresentationManager {
             previewTokenStore: previewTokenStore
         )
         self.viewModel = viewModel
+        viewModel.onLoadFailure = { [weak self, weak viewModel] in
+            guard let viewModel else { return }
+            self?.handleHandshakeFailure(for: viewModel)
+        }
         viewController = makeViewController(viewModel)
         viewController?.modalPresentationStyle = .overFullScreen
         return viewModel
@@ -445,7 +451,9 @@ class IAFPresentationManager {
 
     private func failAttempt(generation: Int) {
         guard generation == webViewBuildGeneration, attemptIsPending else { return }
+        let handler = attemptFailureHandler
         destroyWebviewAndListeners()
+        handler?()
     }
 
     /// Handles `event` only if `source` is still the active view model.
@@ -461,6 +469,7 @@ class IAFPresentationManager {
         switch event {
         case .handShook:
             attemptIsPending = false
+            attemptFailureHandler = nil
             // Handshake complete - webview is ready, start observing profile events
             if #available(iOS 14.0, *) {
                 Logger.webViewLogger.info("✅ Handshake confirmed from webview, starting profile observation")
@@ -472,7 +481,11 @@ class IAFPresentationManager {
         case .dismiss:
             dismissForm()
         case .abort:
-            destroyWebviewAndListeners()
+            if let viewModel, !viewModel.hasCompletedHandshake, attemptIsPending {
+                handleHandshakeFailure(for: viewModel)
+            } else {
+                destroyWebviewAndListeners()
+            }
         }
     }
 
@@ -822,6 +835,7 @@ class IAFPresentationManager {
     func tearDownFormWebView() {
         webViewBuildGeneration += 1
         attemptIsPending = false
+        attemptFailureHandler = nil
         attemptReplayWindow = 10
         attemptAssetSource = nil
         profileEventObserver?.stopObserving()
