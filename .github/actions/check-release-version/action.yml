@@ -1,5 +1,5 @@
 name: Check release version
-description: Fails unless Version.swift and every *.podspec in the given directory match the version, and posts a Slack alert on a mismatch.
+description: Fails unless Version.swift and the five podspecs under Specs/ in the given directory match the version, and posts a Slack alert on a mismatch.
 inputs:
   version:
     description: Expected version (a leading 'v' is stripped)

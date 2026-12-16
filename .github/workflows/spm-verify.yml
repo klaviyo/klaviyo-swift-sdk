@@ -85,7 +85,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             Sources/KlaviyoCore/Utils/Version.swift
-            /*.podspec
+            Specs/
           sparse-checkout-cone-mode: false
 
       - name: Check ${{ env.TAG }} matches version in code
