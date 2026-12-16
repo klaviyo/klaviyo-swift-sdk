@@ -6,8 +6,9 @@ import CoreGraphics
 
 /// Size and paging math for the carousel, kept apart from UIKit so it can be unit tested.
 struct CarouselLayout: Equatable {
-    /// Card image height as a fraction of its width. Every card uses the same ratio, so cards
-    /// don't change height while swiping. PUSH-1940 fixes the final ratio and crops to it.
+    /// Card image height as a fraction of its width: 2:1, the same ratio Android crops to. Every card
+    /// uses it, so cards don't change height while swiping, and ``CarouselImageLoader`` crops each
+    /// image to it.
     static let imageAspectRatio: CGFloat = 0.5
     /// Height reserved below the cards for the page dots.
     static let pageControlHeight: CGFloat = 28

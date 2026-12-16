@@ -4,7 +4,6 @@
 
 import Foundation
 import KlaviyoSwiftExtension
-import UIKit
 import UserNotifications
 
 /// A carousel card to display, joined to the image the NSE attached for it.
@@ -39,17 +38,5 @@ struct CarouselCard: Equatable {
                 imageURL: attachmentURLs[KlaviyoCarouselParser.attachmentIdentifierPrefix + String(definition.position)]
             )
         }
-    }
-
-    /// Reads the card's image from its attachment.
-    ///
-    /// Attachments live outside the extension's sandbox, so the file is read inside security-scoped
-    /// access. The bytes are read before access ends, because `UIImage` would otherwise read lazily.
-    func loadImage() -> UIImage? {
-        guard let imageURL else { return nil }
-        let scoped = imageURL.startAccessingSecurityScopedResource()
-        defer { if scoped { imageURL.stopAccessingSecurityScopedResource() } }
-        guard let data = try? Data(contentsOf: imageURL) else { return nil }
-        return UIImage(data: data)
     }
 }
