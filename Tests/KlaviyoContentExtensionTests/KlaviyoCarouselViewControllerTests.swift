@@ -25,6 +25,7 @@ final class KlaviyoCarouselViewControllerTests: XCTestCase {
         userInfo: [AnyHashable: Any] = CarouselFixtures.userInfo()
     ) throws -> KlaviyoCarouselViewController {
         let controller = KlaviyoCarouselViewController()
+        controller.usesSwiftUIBody = false // these tests cover the iOS 13 body
         controller.appGroupDefaults = { [defaults] in defaults }
         controller.view.frame = CGRect(x: 0, y: 0, width: 300, height: 300)
         try controller.didReceive(.with(userInfo: userInfo, requestIdentifier: "request-1"))
@@ -41,7 +42,7 @@ final class KlaviyoCarouselViewControllerTests: XCTestCase {
         )
         let layout = CarouselLayout(
             cards: controller.cardViews.map(\.card),
-            fullTextHeight: CarouselCardView.textHeight(for: controller.traitCollection)
+            fullTextHeight: CarouselMetrics.textHeight(for: controller.traitCollection)
         )
         XCTAssertEqual(controller.preferredContentSize.height, layout.contentHeight(forWidth: 300))
     }

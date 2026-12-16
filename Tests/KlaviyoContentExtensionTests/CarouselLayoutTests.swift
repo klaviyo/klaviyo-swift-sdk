@@ -66,7 +66,7 @@ final class CarouselLayoutTests: XCTestCase {
         let description = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits)
 
         XCTAssertGreaterThanOrEqual(
-            CarouselCardView.textHeight(for: traits),
+            CarouselMetrics.textHeight(for: traits),
             title.lineHeight + description.lineHeight * 2,
             "a 2-line description isn't clipped"
         )
@@ -74,7 +74,7 @@ final class CarouselLayoutTests: XCTestCase {
 
     func testTextHeightGrowsWithTextSizeUpToTheCap() {
         func height(_ category: UIContentSizeCategory) -> CGFloat {
-            CarouselCardView.textHeight(for: UITraitCollection(preferredContentSizeCategory: category))
+            CarouselMetrics.textHeight(for: UITraitCollection(preferredContentSizeCategory: category))
         }
 
         XCTAssertGreaterThan(height(.extraExtraLarge), height(.large))

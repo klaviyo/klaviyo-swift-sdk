@@ -28,13 +28,30 @@ import UserNotificationsUI
 open class KlaviyoCarouselViewController: UIViewController, UNNotificationContentExtension {
     static let appGroupInfoDictionaryKey = "klaviyo_app_group"
 
+    // On iOS 14+ the body is a SwiftUI `TabView` hosted as a child controller. iOS 13 has no paged
+    // `TabView`, so it keeps a UIKit scroll view and page control. When the SDK drops iOS 13, delete the
+    // members marked "iOS 13", ``CarouselCardView``, the `usesSwiftUIBody` branches, the
+    // `#available(iOS 14.0, *)` checks and `CarouselLayout.page(forOffset:pageWidth:)`; nothing else
+    // needs to change.
+
+    /// What the SwiftUI body renders. Read by tests.
+    let bodyModel = CarouselBodyModel()
+    private var layout = CarouselLayout(cards: [], fullTextHeight: 0)
+    private var requestIdentifier = ""
+    private var imageLoad = CarouselImageLoadToken()
+
+    // iOS 13 body
     private let scrollView = UIScrollView()
     private let pageStack = UIStackView()
     private let pageControl = UIPageControl()
     private(set) var cardViews: [CarouselCardView] = []
-    private var layout = CarouselLayout(cards: [], fullTextHeight: 0)
-    private var requestIdentifier = ""
-    private var imageLoad = CarouselImageLoadToken()
+
+    /// Whether the body is the hosted SwiftUI tree. Overridable (before the view loads) so tests can
+    /// run the iOS 13 body on a newer OS.
+    var usesSwiftUIBody: Bool = {
+        if #available(iOS 14.0, *) { return true }
+        return false
+    }()
 
     /// The serial queue card images decode on, one at a time in card order, so the extension holds at
     /// most one decode in memory. Overridable for tests.
@@ -64,6 +81,33 @@ open class KlaviyoCarouselViewController: UIViewController, UNNotificationConten
     override open func viewDidLoad() {
         super.viewDidLoad()
 
+        if #available(iOS 14.0, *), usesSwiftUIBody {
+            installSwiftUIBody()
+        } else {
+            installUIKitBody()
+        }
+    }
+
+    // MARK: - Private Methods
+
+    @available(iOS 14.0, *)
+    private func installSwiftUIBody() {
+        bodyModel.onTap = { [weak self] card in self?.tap(card) }
+        let host = CarouselHostingController(model: bodyModel)
+        addChild(host)
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(host.view)
+        NSLayoutConstraint.activate([
+            host.view.topAnchor.constraint(equalTo: view.topAnchor),
+            host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
+        host.didMove(toParent: self)
+    }
+
+    // iOS 13 body
+    private func installUIKitBody() {
         scrollView.isPagingEnabled = true
         scrollView.showsHorizontalScrollIndicator = false
         scrollView.delegate = self
@@ -124,13 +168,27 @@ open class KlaviyoCarouselViewController: UIViewController, UNNotificationConten
         show(cards)
     }
 
-    // MARK: - Private Methods
-
     func show(_ cards: [CarouselCard]) {
         loadViewIfNeeded()
-        let traits = traitCollection
-        layout = CarouselLayout(cards: cards, fullTextHeight: CarouselCardView.textHeight(for: traits))
+        layout = CarouselLayout(cards: cards, fullTextHeight: CarouselMetrics.textHeight(for: traitCollection))
 
+        if usesSwiftUIBody {
+            bodyModel.cards = cards
+            bodyModel.images = [:]
+            bodyModel.page = 0
+            bodyModel.textHeight = layout.textHeight
+        } else {
+            showUIKitCards(cards)
+        }
+
+        let width = view.bounds.width
+        preferredContentSize = CGSize(width: width, height: cards.isEmpty ? 0 : layout.contentHeight(forWidth: width))
+        loadImages(for: cards, cardWidth: width)
+    }
+
+    // iOS 13 body
+    private func showUIKitCards(_ cards: [CarouselCard]) {
+        let traits = traitCollection
         cardViews.forEach { $0.removeFromSuperview() }
         cardViews = cards.enumerated().map { index, card in
             CarouselCardView(
@@ -150,10 +208,6 @@ open class KlaviyoCarouselViewController: UIViewController, UNNotificationConten
         pageControl.numberOfPages = cardViews.count
         pageControl.currentPage = 0
         scrollView.contentOffset = .zero
-
-        let width = view.bounds.width
-        preferredContentSize = CGSize(width: width, height: cards.isEmpty ? 0 : layout.contentHeight(forWidth: width))
-        loadImages(for: cards, cardWidth: width)
     }
 
     /// Decodes each card's image on ``imageQueue`` and sets it on the card's view, cancelling any load
@@ -190,9 +244,14 @@ open class KlaviyoCarouselViewController: UIViewController, UNNotificationConten
             }
             return
         }
-        cardViews.first { $0.card.position == position }?.image = image
+        if usesSwiftUIBody {
+            bodyModel.images[position] = image
+        } else {
+            cardViews.first { $0.card.position == position }?.image = image
+        }
     }
 
+    // iOS 13 body
     @objc
     private func cardTapped(_ gesture: UITapGestureRecognizer) {
         guard let cardView = gesture.view as? CarouselCardView else { return }
@@ -210,6 +269,7 @@ open class KlaviyoCarouselViewController: UIViewController, UNNotificationConten
         performDefaultAction(self)
     }
 
+    // iOS 13 body
     @objc
     private func pageControlChanged() {
         let offset = CGFloat(pageControl.currentPage) * scrollView.bounds.width
@@ -217,6 +277,7 @@ open class KlaviyoCarouselViewController: UIViewController, UNNotificationConten
     }
 }
 
+// iOS 13 body
 extension KlaviyoCarouselViewController: UIScrollViewDelegate {
     public func scrollViewDidScroll(_ scrollView: UIScrollView) {
         pageControl.currentPage = layout.page(forOffset: scrollView.contentOffset.x, pageWidth: scrollView.bounds.width)
