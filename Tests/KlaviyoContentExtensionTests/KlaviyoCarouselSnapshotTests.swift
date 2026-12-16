@@ -71,20 +71,46 @@ final class KlaviyoCarouselSnapshotTests: XCTestCase {
         if usesSizeCategoryCap, let host = controller.children.first as? CarouselHostingController {
             host.rootView.usesSizeCategoryCap = true
         }
-        controller.imageQueue.sync {}
         controller.bodyModel.page = page
-        // Give SwiftUI time to lay out the page view and show the decoded images.
-        try await Task.sleep(nanoseconds: 1_000_000_000)
-
-        let size = controller.view.bounds.size
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 2
-        return UIGraphicsImageRenderer(size: size, format: format).image { context in
-            parent.view.backgroundColor?.setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-            controller.view.layer.render(in: context.cgContext)
+        // Wait for every decoded image to reach the model, then for SwiftUI to finish laying out and
+        // drawing them. Both are polled rather than given a fixed delay: a cold or slow runner can take
+        // longer than any fixed delay, and a capture taken too early comes out blank.
+        let deadline = Date().addingTimeInterval(20)
+        while controller.bodyModel.images.count < cards.count, Date() < deadline {
+            try await Task.sleep(nanoseconds: Self.pollInterval)
         }
+        XCTAssertEqual(controller.bodyModel.images.count, cards.count, "every card image decoded")
+
+        let capture = {
+            controller.view.layoutIfNeeded()
+            let size = controller.view.bounds.size
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 2
+            return UIGraphicsImageRenderer(size: size, format: format).image { context in
+                parent.view.backgroundColor?.setFill()
+                context.fill(CGRect(origin: .zero, size: size))
+                controller.view.layer.render(in: context.cgContext)
+            }
+        }
+        try await Task.sleep(nanoseconds: Self.settleDelay)
+        var image = capture()
+        var stableCaptures = 0
+        while stableCaptures < Self.requiredStableCaptures, Date() < deadline {
+            try await Task.sleep(nanoseconds: Self.pollInterval)
+            let next = capture()
+            stableCaptures = next.pngData() == image.pngData() ? stableCaptures + 1 : 0
+            image = next
+        }
+        XCTAssertEqual(stableCaptures, Self.requiredStableCaptures, "the carousel finished drawing")
+        return image
     }
+
+    private static let pollInterval: UInt64 = 50_000_000
+    /// Minimum wait before the first capture, so a capture that hasn't started drawing yet isn't
+    /// mistaken for a stable one.
+    private static let settleDelay: UInt64 = 300_000_000
+    /// Consecutive identical captures (one ``pollInterval`` apart) that count as finished drawing.
+    private static let requiredStableCaptures = 10
 
     private func assertCarousel(
         _ image: UIImage,
