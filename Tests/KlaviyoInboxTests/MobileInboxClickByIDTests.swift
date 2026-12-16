@@ -49,7 +49,7 @@ struct MobileInboxClickByIDTests {
 
         #expect(queued)
         #expect(clicks.all.count == 1)
-        #expect(clicks.all.first?.metric.name.value == "Clicked App Inbox Message")
+        #expect(clicks.all.first?.metric.name.value == "Clicked Inbox Message")
         #expect(clicks.all.first?.metric.service == "klaviyo")
     }
 
