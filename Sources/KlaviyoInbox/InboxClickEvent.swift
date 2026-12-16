@@ -11,7 +11,7 @@ import OSLog
 enum InboxClickEvent {
     /// Branded under the `klaviyo` service. The name is also the metric key, so no backend mapping is
     /// needed for it to display.
-    static let metricName = "Clicked App Inbox Message"
+    static let metricName = "Clicked Inbox Message"
     static let service = "klaviyo"
 
     enum Property {
@@ -123,7 +123,7 @@ extension String {
 }
 
 extension MobileInbox {
-    /// Reports a tap on a message or one of its buttons, as a **Clicked App Inbox Message** event.
+    /// Reports a tap on a message or one of its buttons, as a **Clicked Inbox Message** event.
     ///
     /// Call this when the user taps, separately from setting the message's state: a click never marks a
     /// message read or archived, and a state change never records a click. The SDK does not open the
