@@ -81,7 +81,7 @@ final class KlaviyoCarouselSnapshotTests: XCTestCase {
         }
         XCTAssertEqual(controller.bodyModel.images.count, cards.count, "every card image decoded")
 
-        let capture = {
+        return try await stableCapture(until: deadline) {
             controller.view.layoutIfNeeded()
             let size = controller.view.bounds.size
             let format = UIGraphicsImageRendererFormat()
@@ -92,6 +92,11 @@ final class KlaviyoCarouselSnapshotTests: XCTestCase {
                 controller.view.layer.render(in: context.cgContext)
             }
         }
+    }
+
+    /// Captures repeatedly until ``requiredStableCaptures`` captures in a row are identical, meaning
+    /// SwiftUI has finished laying out and drawing, and returns the last one.
+    private func stableCapture(until deadline: Date, _ capture: () -> UIImage) async throws -> UIImage {
         try await Task.sleep(nanoseconds: Self.settleDelay)
         var image = capture()
         var stableCaptures = 0
