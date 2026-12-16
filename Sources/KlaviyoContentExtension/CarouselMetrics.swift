@@ -20,7 +20,10 @@ enum CarouselMetrics {
 
     /// The card text fonts at `traits`' text size, capped at ``maximumContentSizeCategory``.
     static func fonts(for traits: UITraitCollection) -> (title: UIFont, description: UIFont) {
-        let category = min(traits.preferredContentSizeCategory, maximumContentSizeCategory)
+        // Compared with `>` rather than `min(_:_:)`: `UIContentSizeCategory`'s `Comparable` conformance is
+        // iOS 17+, but its operators are available on every supported iOS.
+        let current = traits.preferredContentSizeCategory
+        let category = current > maximumContentSizeCategory ? maximumContentSizeCategory : current
         let capped = UITraitCollection(preferredContentSizeCategory: category)
         return (
             UIFont.preferredFont(forTextStyle: .headline, compatibleWith: capped),
