@@ -106,9 +106,11 @@ final class KlaviyoCarouselHandler {
     }
 
     enum Outcome {
-        /// The content has the carousel category and at least ``KlaviyoCarouselParser/minimumCards`` attachments.
+        /// The content has the carousel category, at least ``KlaviyoCarouselParser/minimumCards`` attachments,
+        /// and the carousel's own title and body when the payload has them.
         case carousel(UNMutableNotificationContent)
-        /// Too few images attached. The content is unchanged and should take the standard path.
+        /// Too few images attached. The content is unchanged, so it keeps the fallback text, and should
+        /// take the standard path.
         case fallback(UNMutableNotificationContent)
     }
 
@@ -248,6 +250,14 @@ final class KlaviyoCarouselHandler {
 
         content.categoryIdentifier = KlaviyoCategoryManager.carouselCategoryIdentifier
         content.attachments = attached
+        // The standard title and body are the fallback text, so only a rendering carousel swaps in its own
+        let carouselText = KlaviyoCarouselParser.parseCarouselText(from: content.userInfo)
+        if let title = carouselText.title {
+            content.title = title
+        }
+        if let body = carouselText.body {
+            content.body = body
+        }
         completion(.carousel(content))
     }
 }

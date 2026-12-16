@@ -60,6 +60,7 @@ class KlaviyoCarouselHandlerTests: XCTestCase {
     private func run(
         cards: [CarouselCardDefinition],
         dependencies: KlaviyoCarouselHandler.Dependencies,
+        content: UNMutableNotificationContent = UNMutableNotificationContent(),
         deadline: TimeInterval = KlaviyoCarouselHandler.batchDeadline,
         finishNowAfter delay: TimeInterval? = nil
     ) -> KlaviyoCarouselHandler.Outcome? {
@@ -68,7 +69,7 @@ class KlaviyoCarouselHandlerTests: XCTestCase {
         var completionCount = 0
         let handler = KlaviyoCarouselHandler(
             cards: cards,
-            content: UNMutableNotificationContent(),
+            content: content,
             fallbackMediaType: "jpg",
             dependencies: dependencies
         ) {
@@ -112,6 +113,73 @@ class KlaviyoCarouselHandlerTests: XCTestCase {
         XCTAssertTrue(content.attachments.isEmpty)
         // Registered up front, before the outcome is known, so delivery never waits on it
         XCTAssertEqual(registeredCategoryCount, 1)
+    }
+
+    /// Standard text is the fallback; `carouselBody` holds the keys that sit beside `carousel_cards`.
+    private func textContent(carouselBody: [String: Any]) -> UNMutableNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.title = "Fallback title"
+        content.body = "Fallback body"
+        content.userInfo = ["body": carouselBody.merging(["_k": [:]]) { current, _ in current }]
+        return content
+    }
+
+    func testCarousel_ShowsTheCarouselTitleAndBody() {
+        let outcome = run(
+            cards: cards(2),
+            dependencies: dependencies(succeeding: [1, 2]),
+            content: textContent(carouselBody: ["carousel_title": "Carousel title", "carousel_body": "Carousel body"])
+        )
+
+        guard case let .carousel(content) = outcome else { return XCTFail("Expected a carousel") }
+        XCTAssertEqual(content.title, "Carousel title")
+        XCTAssertEqual(content.body, "Carousel body")
+    }
+
+    func testCarousel_KeepsTheStandardBodyForABlankCarouselBody() {
+        let titleOnly = run(
+            cards: cards(2),
+            dependencies: dependencies(succeeding: [1, 2]),
+            content: textContent(carouselBody: ["carousel_title": "Carousel title", "carousel_body": "  "])
+        )
+        guard case let .carousel(titleOnlyContent) = titleOnly else { return XCTFail("Expected a carousel") }
+        XCTAssertEqual(titleOnlyContent.title, "Carousel title")
+        XCTAssertEqual(titleOnlyContent.body, "Fallback body")
+    }
+
+    func testCarousel_KeepsTheStandardTitleForANullCarouselTitle() {
+        let bodyOnly = run(
+            cards: cards(2),
+            dependencies: dependencies(succeeding: [1, 2]),
+            content: textContent(carouselBody: ["carousel_body": "Carousel body", "carousel_title": NSNull()])
+        )
+        guard case let .carousel(bodyOnlyContent) = bodyOnly else { return XCTFail("Expected a carousel") }
+        XCTAssertEqual(bodyOnlyContent.title, "Fallback title")
+        XCTAssertEqual(bodyOnlyContent.body, "Carousel body")
+    }
+
+    func testCarousel_WithoutCarouselTextKeepsTheStandardText() {
+        let outcome = run(
+            cards: cards(2),
+            dependencies: dependencies(succeeding: [1, 2]),
+            content: textContent(carouselBody: [:])
+        )
+
+        guard case let .carousel(content) = outcome else { return XCTFail("Expected a carousel") }
+        XCTAssertEqual(content.title, "Fallback title")
+        XCTAssertEqual(content.body, "Fallback body")
+    }
+
+    func testFallback_KeepsTheFallbackTextEvenWithCarouselText() {
+        let outcome = run(
+            cards: cards(3),
+            dependencies: dependencies(succeeding: [2]),
+            content: textContent(carouselBody: ["carousel_title": "Carousel title", "carousel_body": "Carousel body"])
+        )
+
+        guard case let .fallback(content) = outcome else { return XCTFail("Expected a fallback") }
+        XCTAssertEqual(content.title, "Fallback title")
+        XCTAssertEqual(content.body, "Fallback body")
     }
 
     func testDeadline_DeliversTheImagesThatAttached() {
