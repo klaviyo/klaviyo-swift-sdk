@@ -55,7 +55,7 @@ struct InboxStoreOpener {
     }
 
     private func openLocked(_ coordinator: NSPersistentStoreCoordinator, at url: URL, holdsLock: Bool) throws {
-        let started = ProcessInfo.processInfo.systemUptime
+        let started = Date()
         protectDirectory(of: url)
         do {
             try openRetryingTransientFailures(coordinator, at: url)
@@ -85,7 +85,7 @@ struct InboxStoreOpener {
             }
         }
         if #available(iOS 14.0, *) {
-            let milliseconds = (ProcessInfo.processInfo.systemUptime - started) * 1000
+            let milliseconds = Date().timeIntervalSince(started) * 1000
             Logger.mobileInboxStore.debug("Store opened in \(milliseconds) ms.")
         }
     }
