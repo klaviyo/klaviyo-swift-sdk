@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Checks that Version.swift and the five podspecs in Specs/<Pod>/<version>/ match the expected version.
-# Fails if any of the five is missing, so an empty Specs/ can never pass.
+# Checks that Version.swift and the nine podspecs in Specs/<Pod>/<version>/ match the expected version.
+# Fails if any of the nine is missing, so an empty Specs/ can never pass.
 # Usage: scripts/check-version.sh <version>
 # Exits 1 on mismatch. When GITHUB_ENV is set, exports VERSION_NAME, SWIFT_VERSION,
 # PODSPEC_VERSIONS and ERROR_MESSAGE on failure for later Slack steps.
@@ -13,7 +13,7 @@ echo "Version.swift version: $SWIFT_VERSION"
 
 PODSPEC_VERSIONS=""
 PODSPEC_ERRORS=""
-for pod in KlaviyoCore KlaviyoSwift KlaviyoSwiftExtension KlaviyoForms KlaviyoLocation; do
+for pod in KlaviyoCore KlaviyoSwift KlaviyoSwiftExtension KlaviyoForms KlaviyoLocation KlaviyoFoundation KlaviyoInboxCore KlaviyoInbox KlaviyoInboxExtension; do
   podspec="Specs/$pod/$VERSION_NAME/$pod.podspec"
   if [ ! -f "$podspec" ]; then
     echo "Podspec $podspec is missing"
@@ -43,7 +43,7 @@ fi
 if [ -n "$PODSPEC_ERRORS" ]; then
   ERROR_MESSAGE="$ERROR_MESSAGE$PODSPEC_ERRORS"
 fi
-ERROR_MESSAGE="$ERROR_MESSAGE\n\nPlease update version numbers in Sources/KlaviyoCore/Utils/Version.swift and the five podspecs under Specs/<Pod>/<version>/ (or correct the branch/tag name)."
+ERROR_MESSAGE="$ERROR_MESSAGE\n\nPlease update version numbers in Sources/KlaviyoCore/Utils/Version.swift and the nine podspecs under Specs/<Pod>/<version>/ (or correct the branch/tag name)."
 echo -e "$ERROR_MESSAGE"
 if [ -n "${GITHUB_ENV:-}" ]; then
   {

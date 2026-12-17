@@ -44,7 +44,7 @@ if [[ "$newVersion" == "$currentVersion" ]]; then
   exit 0
 fi
 
-PODS="KlaviyoCore KlaviyoSwift KlaviyoSwiftExtension KlaviyoForms KlaviyoLocation"
+PODS="KlaviyoCore KlaviyoSwift KlaviyoSwiftExtension KlaviyoForms KlaviyoLocation KlaviyoFoundation KlaviyoInboxCore KlaviyoInbox KlaviyoInboxExtension"
 
 # Preflight: confirm the repo is consistent at the current version and the new version's folders are free,
 # before any file is changed, so a failed bump never leaves a half-bumped repo. The first check is the
@@ -53,7 +53,7 @@ PODS="KlaviyoCore KlaviyoSwift KlaviyoSwiftExtension KlaviyoForms KlaviyoLocatio
 if ! GITHUB_ENV="" bash scripts/check-version.sh "$currentVersion"; then
   echo ""
   echo "❌ Cannot bump $currentVersion -> $newVersion: the repo is not consistent at $currentVersion. Nothing was changed."
-  echo "Version.swift says $currentVersion and the five podspecs must be at Specs/<Pod>/$currentVersion/."
+  echo "Version.swift says $currentVersion and the nine podspecs must be at Specs/<Pod>/$currentVersion/."
   echo "Specs/KlaviyoSwift currently holds: $(find Specs/KlaviyoSwift -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sed 's|.*/||' | tr '\n' ' ')"
   exit 1
 fi
