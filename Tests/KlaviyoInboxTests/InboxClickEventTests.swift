@@ -75,7 +75,7 @@ struct InboxClickEventTests {
     @Test
     func theMetricIsBrandedUnderTheKlaviyoService() throws {
         let event = try #require(make(message()))
-        #expect(event.metric.name.value == "Clicked App Inbox Message")
+        #expect(event.metric.name.value == "Clicked Inbox Message")
         #expect(event.metric.service == "klaviyo")
         #expect(event.priority == .standard)
     }
