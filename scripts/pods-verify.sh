@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Verifies the legacy CocoaPods path for a klaviyo-swift-sdk release.
 # Installs the release through the CocoapodsExample app, whose Podfile is the customer shape (the
-# two source lines and exact pins), asserts all five Klaviyo pods resolved to exactly the release
+# two source lines and exact pins), asserts all nine Klaviyo pods resolved to exactly the release
 # version (never the frozen trunk 5.6.0), and builds the app with its notification service extension.
 #
 # Usage: scripts/pods-verify.sh <version> [--ref <git-ref>] [work-dir]
@@ -31,7 +31,7 @@ fi
 WORK_DIR="${1:-$(mktemp -d)}"
 PUBLIC_URL="https://github.com/klaviyo/klaviyo-swift-sdk.git"
 REPO_URL="${PODS_VERIFY_REPO_URL:-$PUBLIC_URL}"
-PODS=(KlaviyoCore KlaviyoSwift KlaviyoForms KlaviyoLocation KlaviyoSwiftExtension)
+PODS=(KlaviyoCore KlaviyoSwift KlaviyoForms KlaviyoLocation KlaviyoSwiftExtension KlaviyoFoundation KlaviyoInboxCore KlaviyoInbox KlaviyoInboxExtension)
 TAG="$VERSION" # specs/tags carry the full version, including a prerelease suffix
 
 mkdir -p "$WORK_DIR"

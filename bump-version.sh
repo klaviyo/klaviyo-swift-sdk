@@ -117,6 +117,8 @@ if [[ -f "$EXAMPLE_PODFILE" ]]; then
   sed_inplace "s/'KlaviyoForms', '$currentVersion'/'KlaviyoForms', '$newVersion'/g" "$EXAMPLE_PODFILE"
   sed_inplace "s/'KlaviyoSwiftExtension', '$currentVersion'/'KlaviyoSwiftExtension', '$newVersion'/g" "$EXAMPLE_PODFILE"
   sed_inplace "s/'KlaviyoLocation', '$currentVersion'/'KlaviyoLocation', '$newVersion'/g" "$EXAMPLE_PODFILE"
+  sed_inplace "s/'KlaviyoInbox', '$currentVersion'/'KlaviyoInbox', '$newVersion'/g" "$EXAMPLE_PODFILE"
+  sed_inplace "s/'KlaviyoInboxExtension', '$currentVersion'/'KlaviyoInboxExtension', '$newVersion'/g" "$EXAMPLE_PODFILE"
 fi
 
 # 5. Update example app project marketing versions
