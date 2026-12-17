@@ -1,10 +1,10 @@
 Pod::Spec.new do |s|
-  s.name             = "KlaviyoInboxExtension"
-  s.version          = "5.7.0"
-  s.summary          = "Klaviyo Mobile Inbox for Notification Service Extensions"
+  s.name             = "KlaviyoFoundation"
+  s.version          = "5.8.0"
+  s.summary          = "Shared enums and constants for the Klaviyo SDK, safe for app extensions"
   s.description      = <<-DESC
-                        Link this in your Notification Service Extension target. Extension-safe: it does not
-                        depend on KlaviyoCore, KlaviyoSwift or UIKit.
+                        Enums and constants shared by the app-facing and extension-facing Klaviyo SDK modules.
+                        Depends only on Foundation.
                        DESC
   s.homepage         = "https://github.com/klaviyo/klaviyo-swift-sdk"
   s.license          = { :type => "MIT", :file => "LICENSE" }
@@ -12,7 +12,6 @@ Pod::Spec.new do |s|
   s.source           = { :git => "https://github.com/klaviyo/klaviyo-swift-sdk.git", :tag => s.version.to_s }
   s.swift_version    = '5.7'
   s.platform         = :ios, '13.0'
-  s.source_files     = 'Sources/KlaviyoInboxExtension/**/*.swift'
+  s.source_files     = 'Sources/KlaviyoFoundation/**/*.swift'
   s.pod_target_xcconfig = { 'OTHER_SWIFT_FLAGS' => '-package-name KlaviyoCore' }
-  s.dependency       'KlaviyoInboxCore', '~> 5.7.0'
 end

@@ -1,10 +1,10 @@
 Pod::Spec.new do |s|
-  s.name             = "KlaviyoInbox"
-  s.version          = "5.7.0"
-  s.summary          = "Klaviyo Mobile Inbox for your app"
+  s.name             = "KlaviyoInboxExtension"
+  s.version          = "5.8.0"
+  s.summary          = "Klaviyo Mobile Inbox for Notification Service Extensions"
   s.description      = <<-DESC
-                        Klaviyo Mobile Inbox for your app. Link this in your app target; link
-                        KlaviyoInboxExtension in your Notification Service Extension to capture pushes.
+                        Link this in your Notification Service Extension target. Extension-safe: it does not
+                        depend on KlaviyoCore, KlaviyoSwift or UIKit.
                        DESC
   s.homepage         = "https://github.com/klaviyo/klaviyo-swift-sdk"
   s.license          = { :type => "MIT", :file => "LICENSE" }
@@ -12,8 +12,7 @@ Pod::Spec.new do |s|
   s.source           = { :git => "https://github.com/klaviyo/klaviyo-swift-sdk.git", :tag => s.version.to_s }
   s.swift_version    = '5.7'
   s.platform         = :ios, '13.0'
-  s.source_files     = 'Sources/KlaviyoInbox/**/*.swift'
+  s.source_files     = 'Sources/KlaviyoInboxExtension/**/*.swift'
   s.pod_target_xcconfig = { 'OTHER_SWIFT_FLAGS' => '-package-name KlaviyoCore' }
-  s.dependency       'KlaviyoCore', '~> 5.7.0'
-  s.dependency       'KlaviyoInboxCore', '~> 5.7.0'
+  s.dependency       'KlaviyoInboxCore', '~> 5.8.0'
 end

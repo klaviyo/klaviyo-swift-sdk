@@ -1,10 +1,10 @@
 Pod::Spec.new do |s|
-  s.name             = "KlaviyoFoundation"
-  s.version          = "5.7.0"
-  s.summary          = "Shared enums and constants for the Klaviyo SDK, safe for app extensions"
+  s.name             = "KlaviyoInboxCore"
+  s.version          = "5.8.0"
+  s.summary          = "Shared internals for Klaviyo Mobile Inbox, safe for app extensions"
   s.description      = <<-DESC
-                        Enums and constants shared by the app-facing and extension-facing Klaviyo SDK modules.
-                        Depends only on Foundation.
+                        Shared App Group plumbing used by both the app-facing KlaviyoInbox
+                        and the extension-facing KlaviyoInboxExtension. Depends only on Foundation.
                        DESC
   s.homepage         = "https://github.com/klaviyo/klaviyo-swift-sdk"
   s.license          = { :type => "MIT", :file => "LICENSE" }
@@ -12,6 +12,8 @@ Pod::Spec.new do |s|
   s.source           = { :git => "https://github.com/klaviyo/klaviyo-swift-sdk.git", :tag => s.version.to_s }
   s.swift_version    = '5.7'
   s.platform         = :ios, '13.0'
-  s.source_files     = 'Sources/KlaviyoFoundation/**/*.swift'
+  s.source_files     = 'Sources/KlaviyoInboxCore/**/*.swift'
+  s.frameworks       = 'CoreData'
   s.pod_target_xcconfig = { 'OTHER_SWIFT_FLAGS' => '-package-name KlaviyoCore' }
+  s.dependency       'KlaviyoFoundation', '~> 5.8.0'
 end

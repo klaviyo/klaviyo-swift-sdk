@@ -10,8 +10,10 @@ target 'CocoapodsExample' do
   pod 'KlaviyoSwift', '5.8.0'
   pod 'KlaviyoForms', '5.8.0'
   pod 'KlaviyoLocation', '5.8.0'
+  pod 'KlaviyoInbox', '5.8.0'
 end
 
 target 'NotificationServiceExtension' do
   pod 'KlaviyoSwiftExtension', '5.8.0'
+  pod 'KlaviyoInboxExtension', '5.8.0'
 end
