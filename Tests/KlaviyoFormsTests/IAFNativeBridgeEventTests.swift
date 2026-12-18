@@ -6,8 +6,8 @@
 //
 
 @testable import KlaviyoForms
-import AnyCodable
 import Foundation
+import KlaviyoCore
 
 #if canImport(Testing)
 import Testing
@@ -307,10 +307,11 @@ struct IAFNativeBridgeEventTests {
             Issue.record("event type should be .trackProfileEvent but was '.\(event)'")
             return
         }
-        let associatedValueDataDecoded = try JSONDecoder().decode(AnyCodable.self, from: associatedValueData)
+        let associatedValueDataDecoded = try JSONDecoder()
+            .decode(KlaviyoAnyCodable.self, from: associatedValueData)
 
         let profileEventData = try #require(profileEvent.data(using: .utf8))
-        let profileEventDataDecoded = try JSONDecoder().decode(AnyCodable.self, from: profileEventData)
+        let profileEventDataDecoded = try JSONDecoder().decode(KlaviyoAnyCodable.self, from: profileEventData)
 
         #expect(profileEventDataDecoded == associatedValueDataDecoded)
     }
@@ -634,7 +635,8 @@ struct IAFNativeBridgeEventTests {
 
         let jsonData = try #require(json.data(using: .utf8))
         let aggregateEventData = try #require(aggregateEvent.data(using: .utf8))
-        let aggregateEventDataDecoded = try JSONDecoder().decode(AnyCodable.self, from: aggregateEventData)
+        let aggregateEventDataDecoded = try JSONDecoder()
+            .decode(KlaviyoAnyCodable.self, from: aggregateEventData)
 
         let event = try JSONDecoder().decode(IAFNativeBridgeEvent.self, from: jsonData)
 
@@ -643,7 +645,9 @@ struct IAFNativeBridgeEventTests {
             return
         }
 
-        let associatedValueDataDecoded = try JSONDecoder().decode(AnyCodable.self, from: associatedValueData)
+        let associatedValueDataDecoded = try JSONDecoder()
+
+            .decode(KlaviyoAnyCodable.self, from: associatedValueData)
 
         #expect(aggregateEventDataDecoded == associatedValueDataDecoded)
     }

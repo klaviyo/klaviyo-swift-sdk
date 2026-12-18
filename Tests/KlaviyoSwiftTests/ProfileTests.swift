@@ -1,6 +1,5 @@
 @testable import KlaviyoCore
 @testable import KlaviyoSwift
-import AnyCodable
 import XCTest
 
 final class ProfileTests: XCTestCase {
@@ -37,7 +36,7 @@ final class ProfileTests: XCTestCase {
 
     func testUpdateProfileWithProperties_timezone_setsLocationTimezone() {
         let profile = Profile.updateProfileWithProperties(
-            dict: [.timezone: AnyEncodable("America/New_York")]
+            dict: [.timezone: KlaviyoAnyEncodable("America/New_York")]
         )
 
         XCTAssertEqual(profile.location?.timezone, "America/New_York")
@@ -48,8 +47,8 @@ final class ProfileTests: XCTestCase {
         environment = KlaviyoEnvironment.test()
         let profile = Profile.updateProfileWithProperties(
             dict: [
-                .timezone: AnyEncodable("America/New_York"),
-                .custom(customKey: "plan"): AnyEncodable("gold")
+                .timezone: KlaviyoAnyEncodable("America/New_York"),
+                .custom(customKey: "plan"): KlaviyoAnyEncodable("gold")
             ]
         )
         let payload = ProfilePayload(profile, anonymousId: "anon-1")
@@ -67,7 +66,7 @@ final class ProfileTests: XCTestCase {
 
     func testUpdateProfileWithProperties_withoutTimezone_fallsBackToDeviceTimezone() {
         environment = KlaviyoEnvironment.test()
-        let profile = Profile.updateProfileWithProperties(dict: [.city: AnyEncodable("Boston")])
+        let profile = Profile.updateProfileWithProperties(dict: [.city: KlaviyoAnyEncodable("Boston")])
 
         XCTAssertEqual(profile.location?.timezone, "EST")
     }
