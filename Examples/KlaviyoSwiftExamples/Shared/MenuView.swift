@@ -6,7 +6,6 @@ struct MenuView: View {
     @State private var menuItems: [MenuItem] = []
     @State private var showingMap = false
     @State private var showingCheckout = false
-    @State private var showingPushLog = false
     @State private var showingAuthSettings = false
 
     var body: some View {
@@ -22,18 +21,14 @@ struct MenuView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }
+            .accessibilityIdentifier("menu_items_list")
             .navigationTitle("Select Your Items")
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("Log Out", systemImage: "rectangle.portrait.and.arrow.right") {
                         logout()
                     }
-                }
-
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Push Log", systemImage: "bell") {
-                        showingPushLog = true
-                    }
+                    .accessibilityIdentifier("menu_log_out_button")
                 }
 
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -42,6 +37,9 @@ struct MenuView: View {
                     }
                     .badge(appState.cartItems.count)
                     .id("cart-\(appState.cartItems.count)")
+                    .accessibilityLabel("Cart")
+                    .accessibilityValue("\(appState.cartItems.count) items")
+                    .accessibilityIdentifier("menu_cart_button")
                 }
             }
             .toolbar {
@@ -49,6 +47,7 @@ struct MenuView: View {
                     Button("Map", systemImage: "map") {
                         showingMap = true
                     }
+                    .accessibilityIdentifier("menu_map_button")
 
                     Spacer()
 
@@ -74,13 +73,15 @@ struct MenuView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Zipcode: \(appState.userZipcode), Email: \(appState.userEmail)")
-                    .accessibilityHint("Opens auth token provider settings to edit the JWT.")
+                    .accessibilityHint("Opens settings to edit the JWT and the forms preview token.")
+                    .accessibilityIdentifier("menu_auth_settings_button")
 
                     Spacer()
 
                     Button("Add Email", systemImage: "envelope") {
                         addEmail()
                     }
+                    .accessibilityIdentifier("menu_add_email_button")
                 }
             }
         }
@@ -93,9 +94,6 @@ struct MenuView: View {
         }
         .sheet(isPresented: $showingCheckout) {
             CheckoutView(cartItems: $appState.cartItems)
-        }
-        .sheet(isPresented: $showingPushLog) {
-            PushLogView()
         }
         .disabled(showingAuthSettings)
         .accessibilityHidden(showingAuthSettings)
@@ -111,7 +109,7 @@ struct MenuView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 20) {
                             HStack {
-                                Text("Auth token provider")
+                                Text("Auth token and forms preview")
                                     .font(.headline)
                                     .accessibilityAddTraits(.isHeader)
 
@@ -124,13 +122,16 @@ struct MenuView: View {
                                         .frame(minWidth: 44, minHeight: 44)
                                         .contentShape(Rectangle())
                                 }
-                                .accessibilityLabel("Close auth token provider settings")
+                                .accessibilityLabel("Close auth token and forms preview settings")
+                                .accessibilityIdentifier("auth_settings_close_button")
                             }
 
                             AuthTokenProviderSettings()
+
+                            FormsPreviewSettings()
                         }
                     }
-                    .frame(maxHeight: 220)
+                    .frame(maxHeight: 320)
                     .padding()
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
                     .padding(.horizontal)
@@ -214,6 +215,8 @@ struct MenuItemRow: View {
                     )
                     .cornerRadius(25)
                 }
+                .accessibilityLabel("Add \(item.name) to cart")
+                .accessibilityIdentifier("menu_item_add_to_cart_button_\(item.id)")
 
                 Spacer()
             }
