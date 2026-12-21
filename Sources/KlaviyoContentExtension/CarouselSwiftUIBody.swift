@@ -74,13 +74,15 @@ struct CarouselCardSwiftUIView: View {
                         }
                     }
                 )
-                .clipShape(RoundedRectangle(cornerRadius: CarouselMetrics.imageCornerRadius, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: CarouselMetrics.imageCornerRadius, style: .circular))
 
             if textHeight > 0 {
                 VStack(alignment: .leading, spacing: CarouselMetrics.textSpacing) {
-                    Text(card.definition.title ?? "")
-                        .font(.headline)
-                        .lineLimit(1)
+                    if let title = card.definition.title {
+                        Text(title)
+                            .font(.headline)
+                            .lineLimit(1)
+                    }
                     Text(card.definition.description ?? "")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
@@ -98,6 +100,9 @@ struct CarouselCardSwiftUIView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(accessibilityLabelText))
         .accessibilityAddTraits(.isButton)
+        // A VoiceOver double-tap calls the tap directly, rather than relying on a synthesized touch
+        // reaching the tap gesture.
+        .accessibilityAction(.default, onTap)
         .accessibilityIdentifier("carousel_card_\(card.position)")
     }
 
