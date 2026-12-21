@@ -114,7 +114,9 @@ final class KlaviyoCarouselSwiftUIBodyTests: XCTestCase {
     }
 
     func testReplacedCardsDropTheirPendingImages() async throws {
-        let controller = try controller()
+        // Every decode succeeds, so an image from the replaced cards would reach the model if the
+        // earlier load weren't cancelled.
+        let controller = try controller(loadImage: { _, _, _ in UIImage() })
         let release = DispatchSemaphore(value: 0)
         controller.imageQueue.async { release.wait() }
 
@@ -123,7 +125,7 @@ final class KlaviyoCarouselSwiftUIBodyTests: XCTestCase {
         release.signal()
         await drainImageLoads(controller)
 
-        XCTAssertTrue(controller.bodyModel.images.isEmpty)
+        XCTAssertEqual(Set(controller.bodyModel.images.keys), [3], "only the current cards' image arrives")
         XCTAssertEqual(controller.bodyModel.cards.map(\.position), [1, 2, 3])
     }
 

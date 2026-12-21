@@ -11,7 +11,8 @@ import XCTest
 /// both), the text size cap on iOS 15+ and iOS 14, a swiped page and a card with no text.
 ///
 /// Reference images are per OS major version, because text and dots render slightly differently
-/// between them. Record new ones with `SNAPSHOT_TESTING_RECORD=all` on each OS CI runs.
+/// between them. A test is skipped on an OS major with no reference, rather than recording one. Record
+/// references for a new OS with `SNAPSHOT_TESTING_RECORD=all`.
 @available(iOS 14.0, *)
 @MainActor
 final class KlaviyoCarouselSnapshotTests: XCTestCase {
@@ -117,12 +118,27 @@ final class KlaviyoCarouselSnapshotTests: XCTestCase {
     /// Consecutive identical captures (one ``pollInterval`` apart) that count as finished drawing.
     private static let requiredStableCaptures = 10
 
+    /// Skips the test when the current OS major has no reference image for `name`, unless
+    /// `SNAPSHOT_TESTING_RECORD` asks for one to be recorded.
+    private func skipWithoutReference(named name: String, file: StaticString) throws {
+        let record = ProcessInfo.processInfo.environment["SNAPSHOT_TESTING_RECORD"] ?? "never"
+        guard record == "never" else { return }
+        let reference = URL(fileURLWithPath: "\(file)")
+            .deletingLastPathComponent()
+            .appendingPathComponent("__Snapshots__/KlaviyoCarouselSnapshotTests/carousel.\(name)-\(osName).png")
+        guard FileManager.default.fileExists(atPath: reference.path) else {
+            throw XCTSkip("No \(osName) reference for '\(name)'. Record one with SNAPSHOT_TESTING_RECORD=all.")
+        }
+    }
+
     private func assertCarousel(
-        _ image: UIImage,
         named name: String,
         file: StaticString = #filePath,
-        line: UInt = #line
-    ) {
+        line: UInt = #line,
+        _ render: () async throws -> UIImage
+    ) async throws {
+        try skipWithoutReference(named: name, file: file)
+        let image = try await render()
         assertSnapshot(
             of: image,
             as: .image(precision: 0.99, perceptualPrecision: 0.98, scale: 2),
@@ -134,32 +150,30 @@ final class KlaviyoCarouselSnapshotTests: XCTestCase {
     }
 
     func testLight() async throws {
-        try await assertCarousel(render(cards: cards()), named: "light")
+        try await assertCarousel(named: "light") { try await render(cards: cards()) }
     }
 
     func testDarkShowsThePageDots() async throws {
-        try await assertCarousel(render(cards: cards(), dark: true), named: "dark")
+        try await assertCarousel(named: "dark") { try await render(cards: cards(), dark: true) }
     }
 
     func testSecondPage() async throws {
-        try await assertCarousel(render(cards: cards(), page: 1), named: "second-page")
+        try await assertCarousel(named: "second-page") { try await render(cards: cards(), page: 1) }
     }
 
     func testTextIsCappedAtAccessibilityMedium() async throws {
-        let image = try await render(cards: cards(), category: .accessibilityExtraExtraExtraLarge)
-        assertCarousel(image, named: "accessibility-xxxl")
+        try await assertCarousel(named: "accessibility-xxxl") {
+            try await render(cards: cards(), category: .accessibilityExtraExtraExtraLarge)
+        }
     }
 
     func testTextIsCappedWithTheSizeCategoryOnIOS14() async throws {
-        let image = try await render(
-            cards: cards(),
-            category: .accessibilityExtraExtraExtraLarge,
-            usesSizeCategoryCap: true
-        )
-        assertCarousel(image, named: "accessibility-xxxl-size-category")
+        try await assertCarousel(named: "accessibility-xxxl-size-category") {
+            try await render(cards: cards(), category: .accessibilityExtraExtraExtraLarge, usesSizeCategoryCap: true)
+        }
     }
 
     func testCardsWithoutTextShowOnlyTheImage() async throws {
-        try await assertCarousel(render(cards: cards(withText: false)), named: "no-text")
+        try await assertCarousel(named: "no-text") { try await render(cards: cards(withText: false)) }
     }
 }
