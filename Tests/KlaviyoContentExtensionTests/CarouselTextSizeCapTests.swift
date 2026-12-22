@@ -9,7 +9,7 @@ import XCTest
 /// The card text follows Dynamic Type up to `accessibilityMedium` and no further.
 final class CarouselTextSizeCapTests: XCTestCase {
     private func fonts(_ category: UIContentSizeCategory) -> (title: UIFont, description: UIFont) {
-        CarouselCardView.fonts(for: UITraitCollection(preferredContentSizeCategory: category))
+        CarouselMetrics.fonts(for: UITraitCollection(preferredContentSizeCategory: category))
     }
 
     private func uncappedFonts(_ category: UIContentSizeCategory) -> (title: UIFont, description: UIFont) {
