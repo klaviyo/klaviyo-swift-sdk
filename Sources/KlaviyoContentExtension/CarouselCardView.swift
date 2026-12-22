@@ -4,54 +4,10 @@
 
 import UIKit
 
-/// One page of the carousel: the card image, or a placeholder until it loads or when it failed in the
-/// NSE, with the card's title and description beneath it.
+/// One page of the carousel on iOS 13 (iOS 14+ uses ``CarouselCardSwiftUIView``): the card image, or a
+/// placeholder until it loads or when it failed in the NSE, with the card's title and description
+/// beneath it.
 final class CarouselCardView: UIView {
-    private static let textInset: CGFloat = 12
-    private static let textTopInset: CGFloat = 8
-    private static let textSpacing: CGFloat = 2
-    private static let descriptionMaxLines = 2
-    private static let imageCornerRadius: CGFloat = 12
-    /// Matches the Android placeholder fill (#33808080).
-    private static let placeholderColor = UIColor.gray.withAlphaComponent(0.2)
-    /// Largest text size the card text follows, so accessibility sizes can't grow the
-    /// notification past what fits on screen.
-    private static let maximumContentSizeCategory = UIContentSizeCategory.accessibilityMedium
-
-    /// The card text fonts at `traits`' text size, capped at ``maximumContentSizeCategory``.
-    private static func fonts(for traits: UITraitCollection) -> (title: UIFont, description: UIFont) {
-        let category = min(traits.preferredContentSizeCategory, maximumContentSizeCategory)
-        let capped = UITraitCollection(preferredContentSizeCategory: category)
-        return (
-            UIFont.preferredFont(forTextStyle: .headline, compatibleWith: capped),
-            UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: capped)
-        )
-    }
-
-    /// Height of the text area holding a title line and the maximum description lines, so a
-    /// 2-line description is never clipped at any text size.
-    ///
-    /// Measured with `UILabel` itself: summing `UIFont.lineHeight` comes out a fraction of a point
-    /// short, and a label that's short by any amount drops its last line.
-    static func textHeight(for traits: UITraitCollection) -> CGFloat {
-        let fonts = fonts(for: traits)
-        return ceil(
-            textTopInset
-                + labelHeight(font: fonts.title, lines: 1)
-                + textSpacing
-                + labelHeight(font: fonts.description, lines: descriptionMaxLines)
-        )
-    }
-
-    private static func labelHeight(font: UIFont, lines: Int) -> CGFloat {
-        let label = UILabel()
-        label.font = font
-        label.numberOfLines = lines
-        label.text = Array(repeating: "Ag", count: lines).joined(separator: "\n")
-        let unbounded = CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
-        return ceil(label.sizeThatFits(unbounded).height)
-    }
-
     let card: CarouselCard
     private let imageView = UIImageView()
 
@@ -72,12 +28,12 @@ final class CarouselCardView: UIView {
     init(card: CarouselCard, index: Int, count: Int, textHeight: CGFloat, traits: UITraitCollection) {
         self.card = card
         super.init(frame: .zero)
-        let fonts = Self.fonts(for: traits)
+        let fonts = CarouselMetrics.fonts(for: traits)
 
         imageView.contentMode = .scaleAspectFill
         imageView.clipsToBounds = true
-        imageView.layer.cornerRadius = Self.imageCornerRadius
-        imageView.backgroundColor = Self.placeholderColor
+        imageView.layer.cornerRadius = CarouselMetrics.imageCornerRadius
+        imageView.backgroundColor = CarouselMetrics.placeholderColor
 
         let titleLabel = UILabel()
         titleLabel.font = fonts.title
@@ -86,18 +42,18 @@ final class CarouselCardView: UIView {
         let descriptionLabel = UILabel()
         descriptionLabel.font = fonts.description
         descriptionLabel.textColor = .secondaryLabel
-        descriptionLabel.numberOfLines = Self.descriptionMaxLines
+        descriptionLabel.numberOfLines = CarouselMetrics.descriptionMaxLines
         descriptionLabel.text = card.definition.description
 
         let text = UIStackView(arrangedSubviews: [titleLabel, descriptionLabel])
         text.axis = .vertical
-        text.spacing = Self.textSpacing
+        text.spacing = CarouselMetrics.textSpacing
         text.isLayoutMarginsRelativeArrangement = true
         text.layoutMargins = UIEdgeInsets(
-            top: Self.textTopInset,
-            left: Self.textInset,
+            top: CarouselMetrics.textTopInset,
+            left: CarouselMetrics.textInset,
             bottom: 0,
-            right: Self.textInset
+            right: CarouselMetrics.textInset
         )
         text.isHidden = textHeight == 0
 

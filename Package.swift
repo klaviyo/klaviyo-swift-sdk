@@ -117,7 +117,7 @@ let package = Package(
         ),
         .testTarget(
             name: "KlaviyoContentExtensionTests",
-            dependencies: ["KlaviyoContentExtension", "KlaviyoSwiftExtension"]
+            dependencies: ["KlaviyoContentExtension", "KlaviyoSwiftExtension", .product(name: "SnapshotTesting", package: "swift-snapshot-testing")]
         ),
         .target(
             name: "KlaviyoLocation",

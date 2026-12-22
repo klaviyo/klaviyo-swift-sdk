@@ -22,6 +22,7 @@ struct KlaviyoCarouselImageLoadingTests {
     /// positions in `missing`.
     private func controller(missing: Set<Int> = [], stubbed: Bool = true) throws -> KlaviyoCarouselViewController {
         let controller = KlaviyoCarouselViewController()
+        controller.usesSwiftUIBody = false // these tests cover the iOS 13 body
         if stubbed {
             controller.loadImage = { [recorder] url, size, scale in recorder.load(url, size, scale) }
         }
@@ -94,6 +95,7 @@ struct KlaviyoCarouselImageLoadingTests {
     @Test
     func replacedCardsDropTheirPendingImages() async throws {
         let controller = KlaviyoCarouselViewController()
+        controller.usesSwiftUIBody = false // these tests cover the iOS 13 body
         controller.loadImage = { [recorder] url, size, scale in recorder.load(url, size, scale) }
         controller.view.frame = CGRect(x: 0, y: 0, width: 300, height: 300)
         // Hold the image queue so the first cards' decodes are still queued when they're replaced.
