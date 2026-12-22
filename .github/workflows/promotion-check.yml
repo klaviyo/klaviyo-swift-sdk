@@ -21,7 +21,7 @@ jobs:
         with:
           bump-files: |
             Sources/KlaviyoCore/Utils/Version.swift
-            *.podspec
+            Specs/**
             Tests/KlaviyoCoreTests/NetworkSessionTests.swift
             Tests/**/__Snapshots__/**
             Examples/KlaviyoSwiftExamples/CocoapodsExample/Podfile
