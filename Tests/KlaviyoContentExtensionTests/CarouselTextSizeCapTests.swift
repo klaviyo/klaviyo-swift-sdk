@@ -6,7 +6,8 @@
 import UIKit
 import XCTest
 
-/// The card text follows Dynamic Type up to `accessibilityMedium` and no further.
+/// The card text follows Dynamic Type up to `accessibilityMedium` and no further, in both bodies: the
+/// UIKit card's fonts and the text height the SwiftUI body is given both come from ``CarouselMetrics``.
 final class CarouselTextSizeCapTests: XCTestCase {
     private func fonts(_ category: UIContentSizeCategory) -> (title: UIFont, description: UIFont) {
         CarouselMetrics.fonts(for: UITraitCollection(preferredContentSizeCategory: category))
@@ -61,5 +62,40 @@ final class CarouselTextSizeCapTests: XCTestCase {
 
     func testUnspecifiedCategoryIsNotCapped() {
         XCTAssertEqual(fonts(.unspecified).title.pointSize, uncappedFonts(.unspecified).title.pointSize)
+    }
+
+    func testTextHeightStopsGrowingAtTheCap() {
+        func height(_ category: UIContentSizeCategory) -> CGFloat {
+            CarouselMetrics.textHeight(for: UITraitCollection(preferredContentSizeCategory: category))
+        }
+        XCTAssertEqual(height(.accessibilityExtraExtraExtraLarge), height(.accessibilityMedium))
+        XCTAssertGreaterThan(height(.accessibilityMedium), height(.large))
+    }
+
+    /// The SwiftUI body is laid out with the capped text height, at every size above the cap.
+    @available(iOS 14.0, *)
+    @MainActor
+    func testSwiftUIBodyTextHeightIsCapped() throws {
+        func modelTextHeight(_ category: UIContentSizeCategory) throws -> CGFloat {
+            let parent = UIViewController()
+            let controller = KlaviyoCarouselViewController()
+            controller.loadImage = { _, _, _ in nil }
+            parent.addChild(controller)
+            parent.view.addSubview(controller.view)
+            controller.didMove(toParent: parent)
+            parent.setOverrideTraitCollection(
+                UITraitCollection(preferredContentSizeCategory: category),
+                forChild: controller
+            )
+            controller.view.frame = CGRect(x: 0, y: 0, width: 375, height: 300)
+            try controller.show(XCTUnwrap(CarouselCard.cards(from: CarouselFixtures.userInfo(), attachmentURLs: [:])))
+            XCTAssertTrue(controller.usesSwiftUIBody)
+            return controller.bodyModel.textHeight
+        }
+        let capped = try modelTextHeight(.accessibilityMedium)
+        for category: UIContentSizeCategory in [.accessibilityLarge, .accessibilityExtraExtraExtraLarge] {
+            XCTAssertEqual(try modelTextHeight(category), capped, "\(category)")
+        }
+        XCTAssertGreaterThan(capped, try modelTextHeight(.large), "the text height follows sizes below the cap")
     }
 }
