@@ -24,6 +24,7 @@ public struct KlaviyoEnvironment {
         getBadgeAutoClearingSetting: @escaping () async -> Bool,
         sdkFeatures: @escaping () -> SdkFeatures? = { nil },
         getLocationAuthorizationStatus: @escaping () -> CLAuthorizationStatus,
+        hasLocationBackgroundMode: @escaping () -> Bool = { false },
         startReachability: @escaping () -> Void,
         stopReachability: @escaping () -> Void,
         reachabilityStatus: @escaping () -> Reachability.NetworkStatus?,
@@ -55,6 +56,7 @@ public struct KlaviyoEnvironment {
         self.getBadgeAutoClearingSetting = getBadgeAutoClearingSetting
         self.sdkFeatures = sdkFeatures
         self.getLocationAuthorizationStatus = getLocationAuthorizationStatus
+        self.hasLocationBackgroundMode = hasLocationBackgroundMode
         self.startReachability = startReachability
         self.stopReachability = stopReachability
         self.reachabilityStatus = reachabilityStatus
@@ -118,6 +120,9 @@ public struct KlaviyoEnvironment {
     public var getBadgeAutoClearingSetting: () async -> Bool
     public var sdkFeatures: () -> SdkFeatures?
     public var getLocationAuthorizationStatus: () -> CLAuthorizationStatus
+    /// Returns whether the host app's Info.plist lists `location` under `UIBackgroundModes`.
+    /// Injected so tests can control it without modifying `Bundle.main`.
+    public var hasLocationBackgroundMode: () -> Bool
 
     public var startReachability: () -> Void
     public var stopReachability: () -> Void
@@ -271,6 +276,7 @@ public struct KlaviyoEnvironment {
                 return CLLocationManager.authorizationStatus()
             }
         },
+        hasLocationBackgroundMode: { Bundle.main.declaresLocationBackgroundMode },
         startReachability: { networkPathMonitor.start() },
         stopReachability: { networkPathMonitor.stop() },
         reachabilityStatus: { networkPathMonitor.currentStatus },

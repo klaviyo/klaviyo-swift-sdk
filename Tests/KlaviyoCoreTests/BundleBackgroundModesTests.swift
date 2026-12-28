@@ -3,7 +3,7 @@
 //  klaviyo-swift-sdk
 //
 
-@testable import KlaviyoLocation
+@testable import KlaviyoCore
 import Foundation
 import XCTest
 

@@ -151,11 +151,8 @@ final class KlaviyoLocationManagerTests: XCTestCase {
         mockGeofenceService.mockGeofences = [
             try Geofence(id: "_k:ABC123:bg-mode-uuid", longitude: 1.0, latitude: 1.0, radius: 100.0)
         ]
-        return MockKlaviyoLocationManager(
-            locationManager: mockLocationManager,
-            geofenceService: mockGeofenceService,
-            hasLocationBackgroundMode: { hasLocationBackgroundMode }
-        )
+        environment.hasLocationBackgroundMode = { hasLocationBackgroundMode }
+        return MockKlaviyoLocationManager(locationManager: mockLocationManager, geofenceService: mockGeofenceService)
     }
 
     func test_init_enables_background_updates_when_location_background_mode_present() throws {
@@ -437,16 +434,8 @@ private final class MockKlaviyoLocationManager: KlaviyoLocationManager {
         stopGeofenceMonitoringCallCount > 0
     }
 
-    override init(
-        locationManager: LocationManagerProtocol? = nil,
-        geofenceService: GeofenceServiceProvider? = nil,
-        hasLocationBackgroundMode: () -> Bool = { true }
-    ) {
-        super.init(
-            locationManager: locationManager,
-            geofenceService: geofenceService,
-            hasLocationBackgroundMode: hasLocationBackgroundMode
-        )
+    override init(locationManager: LocationManagerProtocol? = nil, geofenceService: GeofenceServiceProvider? = nil) {
+        super.init(locationManager: locationManager, geofenceService: geofenceService)
     }
 
     /// Called with the running call count each time `syncGeofences()` starts.

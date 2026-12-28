@@ -17,30 +17,24 @@ class KlaviyoLocationManager: NSObject {
     private var locationManager: LocationManagerProtocol
     private var apiKeyCancellable: AnyCancellable?
     private var lifecycleCancellable: AnyCancellable?
-    private let hasLocationBackgroundMode: Bool
     private(set) var hasLoggedMissingBackgroundMode = false
     let cooldownTracker = GeofenceCooldownTracker()
     var geofenceService: GeofenceServiceProvider
 
-    init(
-        locationManager: LocationManagerProtocol? = nil,
-        geofenceService: GeofenceServiceProvider? = nil,
-        hasLocationBackgroundMode: () -> Bool = { Bundle.main.declaresLocationBackgroundMode }
-    ) {
+    init(locationManager: LocationManagerProtocol? = nil, geofenceService: GeofenceServiceProvider? = nil) {
         self.locationManager = locationManager ?? CLLocationManager()
         self.geofenceService = geofenceService ?? GeofenceService()
-        self.hasLocationBackgroundMode = hasLocationBackgroundMode()
 
         super.init()
         self.locationManager.delegate = self
-        if self.hasLocationBackgroundMode {
+        if environment.hasLocationBackgroundMode() {
             self.locationManager.allowsBackgroundLocationUpdates = true
         }
     }
 
     @MainActor
     func startGeofenceMonitoring() async {
-        guard hasLocationBackgroundMode else {
+        guard environment.hasLocationBackgroundMode() else {
             if !hasLoggedMissingBackgroundMode {
                 hasLoggedMissingBackgroundMode = true
                 if #available(iOS 14.0, *) {
