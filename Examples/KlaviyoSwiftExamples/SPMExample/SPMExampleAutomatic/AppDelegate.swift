@@ -37,6 +37,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // Replace YOUR_PUBLIC_API_KEY with your actual Klaviyo public API key
         KlaviyoSDK()
             .initialize(with: "YOUR_PUBLIC_API_KEY")
+            .registerFormWillDisplayHandler { form in
+                print("🎨 [Form Display] Form Will Display: \(form.formId)")
+                print("   Form Name: \(form.formName)")
+                print("   Form Type: \(form.formType)")
+                // Return false to block a form by ID:
+                // return form.formId != "FORM_ID_TO_BLOCK"
+                return true
+            }
             .registerForInAppForms()
             .registerGeofencing()
             .registerFormLifecycleHandler { event in
