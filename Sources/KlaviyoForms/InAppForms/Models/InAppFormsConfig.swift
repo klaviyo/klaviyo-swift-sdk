@@ -23,6 +23,10 @@ public struct InAppFormsConfig {
     /// Zero disables historical replay; live events are still observed.
     public let eventReplayWindow: TimeInterval
 
+    /// Called on the main thread after teardown for a terminal initialization failure.
+    /// Register again to retry. A missing eligible form does not invoke this callback.
+    public let onFailure: (() -> Void)?
+
     /// Creates a new In-App Forms configuration.
     ///
     /// - Parameters:
@@ -34,10 +38,12 @@ public struct InAppFormsConfig {
     ///   - loadTimeout: Positive, finite loading budget in seconds, after the initial JWT wait.
     ///     Omitted or invalid values use the existing SDK network timeout.
     ///   - eventReplayWindow: Historical replay in seconds, clamped to 0...30. Defaults to 10.
+    ///   - onFailure: Main-thread callback after teardown for terminal pre-handshake initialization failure.
     public init(
         sessionTimeoutDuration: TimeInterval = 3600,
         loadTimeout: TimeInterval? = nil,
-        eventReplayWindow: TimeInterval = 10
+        eventReplayWindow: TimeInterval = 10,
+        onFailure: (() -> Void)? = nil
     ) {
         if let loadTimeout {
             let nanoseconds = loadTimeout * 1_000_000_000
@@ -55,6 +61,7 @@ public struct InAppFormsConfig {
             self.loadTimeout = nil
         }
         self.eventReplayWindow = eventReplayWindow.isNaN ? 10 : min(30, max(0, eventReplayWindow))
+        self.onFailure = onFailure
         if sessionTimeoutDuration < 0 {
             if #available(iOS 14.0, *) {
                 Logger.webViewLogger
