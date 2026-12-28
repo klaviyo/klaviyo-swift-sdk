@@ -17,20 +17,52 @@ class KlaviyoLocationManager: NSObject {
     private var locationManager: LocationManagerProtocol
     private var apiKeyCancellable: AnyCancellable?
     private var lifecycleCancellable: AnyCancellable?
+    private let hasLocationBackgroundMode: Bool
+    private let logError: (String) -> Void
+    private var hasLoggedMissingBackgroundMode = false
     let cooldownTracker = GeofenceCooldownTracker()
     var geofenceService: GeofenceServiceProvider
 
-    init(locationManager: LocationManagerProtocol? = nil, geofenceService: GeofenceServiceProvider? = nil) {
+    static let missingBackgroundModeMessage = """
+    Geofencing is disabled: the app's Info.plist does not list '\(Bundle.BackgroundModes.location)' \
+    under '\(Bundle.BackgroundModes.infoPlistKey)'. Add it to enable geofencing.
+    """
+
+    init(
+        locationManager: LocationManagerProtocol? = nil,
+        geofenceService: GeofenceServiceProvider? = nil,
+        hasLocationBackgroundMode: () -> Bool = { Bundle.main.declaresLocationBackgroundMode },
+        logError: @escaping (String) -> Void = KlaviyoLocationManager.logGeoservicesError
+    ) {
         self.locationManager = locationManager ?? CLLocationManager()
         self.geofenceService = geofenceService ?? GeofenceService()
+        self.hasLocationBackgroundMode = hasLocationBackgroundMode()
+        self.logError = logError
 
         super.init()
         self.locationManager.delegate = self
-        self.locationManager.allowsBackgroundLocationUpdates = true
+        if self.hasLocationBackgroundMode {
+            self.locationManager.allowsBackgroundLocationUpdates = true
+        }
+    }
+
+    static func logGeoservicesError(_ message: String) {
+        if #available(iOS 14.0, *) {
+            Logger.geoservices.error("\(message, privacy: .public)")
+        }
     }
 
     @MainActor
     func startGeofenceMonitoring() async {
+        guard hasLocationBackgroundMode else {
+            if !hasLoggedMissingBackgroundMode {
+                hasLoggedMissingBackgroundMode = true
+                logError(Self.missingBackgroundModeMessage)
+            }
+            await stopGeofenceMonitoring()
+            return
+        }
+
         guard environment.getLocationAuthorizationStatus() == .authorizedAlways else {
             if #available(iOS 14.0, *) {
                 Logger.geoservices.warning("App does not have 'authorizedAlways' permission to access the user's location")
