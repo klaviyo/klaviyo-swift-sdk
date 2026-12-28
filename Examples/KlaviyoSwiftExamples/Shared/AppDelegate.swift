@@ -44,7 +44,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // STEP2: Setup Klaviyo SDK with api key
         KlaviyoSDK()
             .initialize(with: "YOUR_PUBLIC_API_KEY")
-            .registerForInAppForms() // STEP2A: register for in app forms
+            .registerForInAppForms(configuration: InAppFormsConfig(loadTimeout: 15, eventReplayWindow: 10))
             .registerGeofencing() // STEP2B: register for in geofencing
             .registerFormLifecycleHandler { event in
                 // STEP2C: [OPTIONAL] Register for form lifecycle events to track form interactions
