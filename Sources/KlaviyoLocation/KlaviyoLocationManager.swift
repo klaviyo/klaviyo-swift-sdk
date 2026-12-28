@@ -18,26 +18,18 @@ class KlaviyoLocationManager: NSObject {
     private var apiKeyCancellable: AnyCancellable?
     private var lifecycleCancellable: AnyCancellable?
     private let hasLocationBackgroundMode: Bool
-    private let logError: (String) -> Void
-    private var hasLoggedMissingBackgroundMode = false
+    private(set) var hasLoggedMissingBackgroundMode = false
     let cooldownTracker = GeofenceCooldownTracker()
     var geofenceService: GeofenceServiceProvider
-
-    static let missingBackgroundModeMessage = """
-    Geofencing is disabled: the app's Info.plist does not list '\(Bundle.BackgroundModes.location)' \
-    under '\(Bundle.BackgroundModes.infoPlistKey)'. Add it to enable geofencing.
-    """
 
     init(
         locationManager: LocationManagerProtocol? = nil,
         geofenceService: GeofenceServiceProvider? = nil,
-        hasLocationBackgroundMode: () -> Bool = { Bundle.main.declaresLocationBackgroundMode },
-        logError: @escaping (String) -> Void = KlaviyoLocationManager.logGeoservicesError
+        hasLocationBackgroundMode: () -> Bool = { Bundle.main.declaresLocationBackgroundMode }
     ) {
         self.locationManager = locationManager ?? CLLocationManager()
         self.geofenceService = geofenceService ?? GeofenceService()
         self.hasLocationBackgroundMode = hasLocationBackgroundMode()
-        self.logError = logError
 
         super.init()
         self.locationManager.delegate = self
@@ -46,20 +38,14 @@ class KlaviyoLocationManager: NSObject {
         }
     }
 
-    static func logGeoservicesError(_ message: String) {
-        if #available(iOS 14.0, *) {
-            Logger.geoservices.error("\(message, privacy: .public)")
-        } else {
-            environment.logger.error(message)
-        }
-    }
-
     @MainActor
     func startGeofenceMonitoring() async {
         guard hasLocationBackgroundMode else {
             if !hasLoggedMissingBackgroundMode {
                 hasLoggedMissingBackgroundMode = true
-                logError(Self.missingBackgroundModeMessage)
+                if #available(iOS 14.0, *) {
+                    Logger.geoservices.error("Geofencing is disabled: the app's Info.plist does not list '\(Bundle.BackgroundModes.location, privacy: .public)' under '\(Bundle.BackgroundModes.infoPlistKey, privacy: .public)'. Add it to enable geofencing.")
+                }
             }
             await stopGeofenceMonitoring()
             return

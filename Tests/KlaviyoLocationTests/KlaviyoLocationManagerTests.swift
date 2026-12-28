@@ -144,10 +144,7 @@ final class KlaviyoLocationManagerTests: XCTestCase {
 
     // MARK: - Background Mode Tests
 
-    private func makeLocationManager(
-        hasLocationBackgroundMode: Bool,
-        loggedErrors: @escaping (String) -> Void = { _ in }
-    ) throws -> MockKlaviyoLocationManager {
+    private func makeLocationManager(hasLocationBackgroundMode: Bool) throws -> MockKlaviyoLocationManager {
         mockLocationManager = MockLocationManager()
         mockLocationManager.location = CLLocation(latitude: 0, longitude: 0)
         let mockGeofenceService = MockGeofenceService()
@@ -157,8 +154,7 @@ final class KlaviyoLocationManagerTests: XCTestCase {
         return MockKlaviyoLocationManager(
             locationManager: mockLocationManager,
             geofenceService: mockGeofenceService,
-            hasLocationBackgroundMode: { hasLocationBackgroundMode },
-            logError: loggedErrors
+            hasLocationBackgroundMode: { hasLocationBackgroundMode }
         )
     }
 
@@ -173,8 +169,7 @@ final class KlaviyoLocationManagerTests: XCTestCase {
     func test_startGeofenceMonitoring_syncs_when_location_background_mode_present() async throws {
         // GIVEN
         KlaviyoLocationTestUtils.setupTestEnvironment(apiKey: "ABC123")
-        var errors: [String] = []
-        locationManager = try makeLocationManager(hasLocationBackgroundMode: true, loggedErrors: { errors.append($0) })
+        locationManager = try makeLocationManager(hasLocationBackgroundMode: true)
 
         // WHEN
         await locationManager.startGeofenceMonitoring()
@@ -182,7 +177,7 @@ final class KlaviyoLocationManagerTests: XCTestCase {
         // THEN
         XCTAssertEqual(locationManager.syncGeofencesCallCount, 1)
         XCTAssertFalse(mockLocationManager.monitoredRegions.isEmpty)
-        XCTAssertTrue(errors.isEmpty)
+        XCTAssertFalse(locationManager.hasLoggedMissingBackgroundMode)
     }
 
     func test_init_does_not_enable_background_updates_when_location_background_mode_missing() throws {
@@ -196,8 +191,7 @@ final class KlaviyoLocationManagerTests: XCTestCase {
     func test_startGeofenceMonitoring_is_logged_noop_when_location_background_mode_missing() async throws {
         // GIVEN
         KlaviyoLocationTestUtils.setupTestEnvironment(apiKey: "ABC123")
-        var errors: [String] = []
-        locationManager = try makeLocationManager(hasLocationBackgroundMode: false, loggedErrors: { errors.append($0) })
+        locationManager = try makeLocationManager(hasLocationBackgroundMode: false)
         let staleKlaviyoRegion = CLCircularRegion(
             center: CLLocationCoordinate2D(latitude: 0, longitude: 0),
             radius: 100,
@@ -214,10 +208,7 @@ final class KlaviyoLocationManagerTests: XCTestCase {
         XCTAssertTrue(mockLocationManager.monitoredRegions.isEmpty)
         XCTAssertTrue(mockLocationManager.stoppedRegions.contains(staleKlaviyoRegion))
         XCTAssertFalse(mockLocationManager.allowsBackgroundLocationUpdatesWasSet)
-        XCTAssertEqual(errors, [KlaviyoLocationManager.missingBackgroundModeMessage])
-        let message = errors.first ?? ""
-        XCTAssertTrue(message.contains("UIBackgroundModes"))
-        XCTAssertTrue(message.contains("'location'"))
+        XCTAssertTrue(locationManager.hasLoggedMissingBackgroundMode)
     }
 
     // MARK: - Klaviyo Geofence Isolation Tests
@@ -449,14 +440,12 @@ private final class MockKlaviyoLocationManager: KlaviyoLocationManager {
     override init(
         locationManager: LocationManagerProtocol? = nil,
         geofenceService: GeofenceServiceProvider? = nil,
-        hasLocationBackgroundMode: () -> Bool = { true },
-        logError: @escaping (String) -> Void = { _ in }
+        hasLocationBackgroundMode: () -> Bool = { true }
     ) {
         super.init(
             locationManager: locationManager,
             geofenceService: geofenceService,
-            hasLocationBackgroundMode: hasLocationBackgroundMode,
-            logError: logError
+            hasLocationBackgroundMode: hasLocationBackgroundMode
         )
     }
 
