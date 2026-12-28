@@ -49,6 +49,8 @@ class KlaviyoLocationManager: NSObject {
     static func logGeoservicesError(_ message: String) {
         if #available(iOS 14.0, *) {
             Logger.geoservices.error("\(message, privacy: .public)")
+        } else {
+            environment.logger.error(message)
         }
     }
 

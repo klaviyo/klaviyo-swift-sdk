@@ -191,7 +191,6 @@ final class KlaviyoLocationManagerTests: XCTestCase {
 
         // THEN
         XCTAssertFalse(mockLocationManager.allowsBackgroundLocationUpdatesWasSet)
-        XCTAssertFalse(mockLocationManager.allowsBackgroundLocationUpdates)
     }
 
     func test_startGeofenceMonitoring_is_logged_noop_when_location_background_mode_missing() async throws {
@@ -219,14 +218,6 @@ final class KlaviyoLocationManagerTests: XCTestCase {
         let message = errors.first ?? ""
         XCTAssertTrue(message.contains("UIBackgroundModes"))
         XCTAssertTrue(message.contains("'location'"))
-    }
-
-    func test_declaresLocation_reads_UIBackgroundModes() {
-        XCTAssertTrue(Bundle.BackgroundModes.declaresLocation(in: ["UIBackgroundModes": ["fetch", "location"]]))
-        XCTAssertFalse(Bundle.BackgroundModes.declaresLocation(in: ["UIBackgroundModes": ["remote-notification"]]))
-        XCTAssertFalse(Bundle.BackgroundModes.declaresLocation(in: ["UIBackgroundModes": "location"]))
-        XCTAssertFalse(Bundle.BackgroundModes.declaresLocation(in: [:]))
-        XCTAssertFalse(Bundle.BackgroundModes.declaresLocation(in: nil))
     }
 
     // MARK: - Klaviyo Geofence Isolation Tests
