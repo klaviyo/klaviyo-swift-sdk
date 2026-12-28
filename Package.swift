@@ -22,6 +22,14 @@ let package = Package(
         .library(
             name: "KlaviyoLocation",
             targets: ["KlaviyoLocation"]
+        ),
+        .library(
+            name: "KlaviyoInbox",
+            targets: ["KlaviyoInbox"]
+        ),
+        .library(
+            name: "KlaviyoInboxExtension",
+            targets: ["KlaviyoInboxExtension"]
         )
     ],
     dependencies: [
@@ -29,10 +37,7 @@ let package = Package(
         .package(
             url: "https://github.com/Flight-School/AnyCodable",
             from: "0.6.0"
-        ),
-        .package(url: "https://github.com/pointfreeco/swift-custom-dump", from: "0.6.1"),
-        .package(url: "https://github.com/pointfreeco/swift-case-paths", from: "0.10.0"),
-        .package(url: "https://github.com/pointfreeco/combine-schedulers", from: "0.9.1")
+        )
     ],
     targets: [
         .target(
@@ -40,6 +45,14 @@ let package = Package(
             path: "Sources/KlaviyoAutomaticPushBootstrap",
             publicHeadersPath: "include",
             linkerSettings: [.linkedFramework("UIKit")]
+        ),
+        .target(
+            name: "KlaviyoFoundation",
+            path: "Sources/KlaviyoFoundation"
+        ),
+        .testTarget(
+            name: "KlaviyoFoundationTests",
+            dependencies: ["KlaviyoFoundation"]
         ),
         .target(
             name: "KlaviyoCore",
@@ -52,9 +65,7 @@ let package = Package(
             name: "KlaviyoCoreTests",
             dependencies: [
                 "KlaviyoCore",
-                .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),
-                .product(name: "CustomDump", package: "swift-custom-dump"),
-                .product(name: "CasePaths", package: "swift-case-paths")
+                .product(name: "SnapshotTesting", package: "swift-snapshot-testing")
             ]
         ),
         .target(
@@ -62,6 +73,7 @@ let package = Package(
             dependencies: [
                 .product(name: "AnyCodable", package: "AnyCodable"),
                 "KlaviyoCore",
+                "KlaviyoFoundation",
                 "KlaviyoAutomaticPushBootstrap"
             ],
             path: "Sources/KlaviyoSwift",
@@ -71,20 +83,13 @@ let package = Package(
             name: "KlaviyoSwiftTests",
             dependencies: [
                 "KlaviyoSwift",
-                .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),
-                .product(name: "CustomDump", package: "swift-custom-dump"),
-                .product(name: "CasePaths", package: "swift-case-paths"),
-                .product(name: "CombineSchedulers", package: "combine-schedulers"),
                 "KlaviyoCore",
                 "KlaviyoAutomaticPushBootstrap"
-            ],
-            exclude: [
-                "__Snapshots__"
             ]
         ),
         .target(
             name: "KlaviyoForms",
-            dependencies: ["KlaviyoCore"],
+            dependencies: ["KlaviyoCore", "KlaviyoFoundation"],
             path: "Sources/KlaviyoForms",
             resources: [
                 .process("InAppForms/Assets"),
@@ -106,15 +111,14 @@ let package = Package(
         ),
         .target(
             name: "KlaviyoSwiftExtension",
-            dependencies: [],
+            dependencies: ["KlaviyoFoundation"],
             path: "Sources/KlaviyoSwiftExtension"
         ),
         .testTarget(
             name: "KlaviyoSwiftExtensionTests",
             dependencies: [
                 "KlaviyoSwiftExtension",
-                // Test-only: lets the allowlist parity test compare against the KlaviyoCore copy.
-                "KlaviyoCore"
+                "KlaviyoFoundation"
             ]
         ),
         .target(
@@ -131,6 +135,34 @@ let package = Package(
                 "KlaviyoCore",
                 "KlaviyoLocation"
             ]
+        ),
+        .target(
+            name: "KlaviyoInboxCore",
+            dependencies: ["KlaviyoFoundation"],
+            path: "Sources/KlaviyoInboxCore"
+        ),
+        .target(
+            name: "KlaviyoInboxTestSupport",
+            dependencies: ["KlaviyoInboxCore"],
+            path: "Tests/KlaviyoInboxTestSupport"
+        ),
+        .testTarget(
+            name: "KlaviyoInboxCoreTests",
+            dependencies: ["KlaviyoInboxCore", "KlaviyoInboxTestSupport"]
+        ),
+        .target(
+            name: "KlaviyoInboxExtension",
+            dependencies: ["KlaviyoInboxCore"],
+            path: "Sources/KlaviyoInboxExtension"
+        ),
+        .target(
+            name: "KlaviyoInbox",
+            dependencies: ["KlaviyoCore", "KlaviyoFoundation", "KlaviyoInboxCore"],
+            path: "Sources/KlaviyoInbox"
+        ),
+        .testTarget(
+            name: "KlaviyoInboxTests",
+            dependencies: ["KlaviyoInbox", "KlaviyoInboxCore", "KlaviyoInboxTestSupport"]
         )
     ]
 )
