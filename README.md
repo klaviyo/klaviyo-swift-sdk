@@ -983,13 +983,13 @@ Note that after unregistering, the next call to `registerForInAppForms()` will b
 
 ### Personalized Forms Authentication
 
->  ℹ️ Personalization is currently in limited availability for select Klaviyo customers. Please contact your CSM to be enrolled.
->
 >  ℹ️ Personalization is available in SDK version `5.5.0` and higher.
 
 Personalized In-App Forms show content from the signed-in user's Klaviyo profile. Your app proves who the user is with a JSON Web Token (JWT).
 
-Set up an authenticated endpoint on your backend that mints a fresh JWT for the signed-in user. Keep the signing credentials on your server. The JWT must carry valid `iat` and `exp` claims and the user's matching `email` claim. Keep the SDK's profile identifiers in sync with the signed-in user (see [Profile Identification](#profile-identification)).
+To set up personalization, see [Set up authentication for dynamic content in forms](https://developers.klaviyo.com/en/docs/set_up_authentication_for_dynamic_content_in_forms) for the OAuth and token endpoint setup, and [How to add dynamic content to a form](https://help.klaviyo.com/hc/en-us/articles/60520185362971) for building the form.
+
+Set up an authenticated endpoint on your backend that gets a fresh client token for the signed-in user from Klaviyo through OAuth token exchange. Keep your OAuth client secret and server token on your server. The client token carries the `iat` and `exp` claims the SDK uses to schedule refreshes, and is tied to the email your backend sends in the exchange. Use the same email you identify the profile with in the SDK. Keep the SDK's profile identifiers in sync with the signed-in user (see [Profile Identification](#profile-identification)).
 
 After initializing the SDK, register a provider that fetches a token from your backend:
 
