@@ -37,27 +37,6 @@ updates:
       - '*'
       exclude-patterns:
       - 'github.com/flight-school/anycodable'
-- package-ecosystem: bundler
-  directories:
-  - '/'
-  schedule:
-    interval: monthly
-  open-pull-requests-limit: 3
-  commit-message:
-    prefix: chore
-    include: scope
-  groups:
-    bundler-tooling-minor-patch:
-      applies-to: version-updates
-      patterns:
-      - '*'
-      update-types:
-      - minor
-      - patch
-    bundler-tooling-security:
-      applies-to: security-updates
-      patterns:
-      - '*'
 - package-ecosystem: github-actions
   directories:
   - '/'

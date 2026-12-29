@@ -10,10 +10,10 @@ For agents and humans editing workflows and actions here. `CLAUDE.md` in this di
 - Live status: a pipeline posts a `pending` message when it starts, edits it at a stage change, and makes a final edit (`if: success() || failure() || timed-out cancel`) to success, failure, stopped or timed out. A gate failure edits it to `blocked, <gate> failed`. Don't announce runs that were never going to deploy.
 - Each workflow sets `SLACK_USERNAME` and `SLACK_ICON_EMOJI` in its top-level `env:` ("Swift SDK", `:merlin-orb-swift:`).
 - `continue-on-error: true` on Slack notify steps.
-- Report a cancelled job only on timeout: the `Classify cancellation` step in `spm-verify.yml` and `cocoapods-publish.yml`.
-- `spm-verify.yml` and `cocoapods-publish.yml` follow the live-status pattern: `slack_pending` announces (a reply in the release thread when `slack_thread_ts` is set, else top-level), one stage edit (`gates passed` / `podspecs validated`), and a final `Notify Slack` edit. `check-release-version` replies under `slack_thread_ts`, else under the announce message.
+- Report a cancelled job only on timeout: the `Classify cancellation` step in `spm-verify.yml`.
+- `spm-verify.yml` follows the live-status pattern: `slack_pending` announces (a reply in the release thread when `slack_thread_ts` is set, else top-level), one stage edit (`gates passed`), and a final `Notify Slack` edit. `check-release-version` replies under `slack_thread_ts`, else under the announce message.
 - `spm-verify.yml` dispatches the iOS test app SDK bump before it notifies Slack. A failed dispatch posts the verify result as `warning` with a "bump by hand" note and does not fail the job.
-- `publish-release.yml` passes `slack_thread_ts` to `spm-verify.yml` and `cocoapods-publish.yml`, so they reply in the release thread. Release-triggered runs post fresh.
+- `publish-release.yml` passes `slack_thread_ts` to `spm-verify.yml`, so it replies in the release thread. Release-triggered runs post fresh.
 - `check-release-version` posts its mismatch alert through `notify-slack`; pass it `token` and `thread_ts`.
 - Backtick branches, tags, versions, commit SHAs, workflow and job names, file paths, package and secret names in titles, bodies and field values. Show 7-character SHAs with a `Commit` link.
 
