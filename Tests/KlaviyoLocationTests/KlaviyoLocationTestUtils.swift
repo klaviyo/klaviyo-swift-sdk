@@ -30,6 +30,7 @@ extension KlaviyoEnvironment {
             getBackgroundSetting: { .available },
             getBadgeAutoClearingSetting: { true },
             getLocationAuthorizationStatus: { .authorizedAlways },
+            hasLocationBackgroundMode: { true },
             startReachability: {},
             stopReachability: {},
             reachabilityStatus: { nil },
