@@ -109,10 +109,13 @@ public struct KlaviyoSDK {
     /// Initialize the swift SDK with the given api key.
     /// NOTE: if the SDK has been initialized previously this will result in the profile
     /// information being reset and the token data being reassigned (see ``resetProfile()`` for details.)
+    /// If the key is empty or only whitespace, this logs an error and changes nothing, so an
+    /// earlier key stays in effect.
     /// - Parameter apiKey: your public api key from the Klaviyo console
     /// - Returns: a KlaviyoSDK instance
     @discardableResult
     public func initialize(with apiKey: String) -> KlaviyoSDK {
+        guard !KlaviyoCommands.isBlankApiKey(apiKey) else { return self }
         KlaviyoAutomaticPushBootstrapLinkerAnchor()
         dispatchOnMainThread { KlaviyoCommands.initialize(apiKey) }
         klaviyoSwiftEnvironment.injectNotificationDelegate()

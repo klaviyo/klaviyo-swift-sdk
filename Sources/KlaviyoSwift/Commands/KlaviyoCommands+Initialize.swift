@@ -16,6 +16,14 @@ import OSLog
 extension KlaviyoCommands {
     // MARK: - Initialize (sync head + async tail)
 
+    /// Returns true, after logging an error, if `apiKey` is empty or only whitespace.
+    /// `initialize` ignores such a key before changing any state.
+    static func isBlankApiKey(_ apiKey: String) -> Bool {
+        guard apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        environment.logger.error("Ignored initialize: the API key is blank")
+        return true
+    }
+
     /// Confirms or sets the API key, handles company switches, and kicks the async tail.
     ///
     /// Three branches:
@@ -23,6 +31,8 @@ extension KlaviyoCommands {
     ///  2. **Cold-start company switch** — uninitialized + persisted prior key differs.
     ///  3. **Fall-through** — normal cold-start init.
     static func initialize(_ apiKey: String) {
+        guard !isBlankApiKey(apiKey) else { return }
+
         // ── Branch 1: ALREADY INITIALIZED — runtime company switch ───────────────────────────────
         if LifecycleState.shared.current == .initialized {
             let currentKey = SDKConfigStore.shared.current.apiKey
