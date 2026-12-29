@@ -142,6 +142,72 @@ final class KlaviyoLocationManagerTests: XCTestCase {
                        "syncGeofences should be called once more for the new API key")
     }
 
+    // MARK: - Background Mode Tests
+
+    private func makeLocationManager(hasLocationBackgroundMode: Bool) throws -> MockKlaviyoLocationManager {
+        mockLocationManager = MockLocationManager()
+        mockLocationManager.location = CLLocation(latitude: 0, longitude: 0)
+        let mockGeofenceService = MockGeofenceService()
+        mockGeofenceService.mockGeofences = [
+            try Geofence(id: "_k:ABC123:bg-mode-uuid", longitude: 1.0, latitude: 1.0, radius: 100.0)
+        ]
+        environment.hasLocationBackgroundMode = { hasLocationBackgroundMode }
+        return MockKlaviyoLocationManager(locationManager: mockLocationManager, geofenceService: mockGeofenceService)
+    }
+
+    func test_init_enables_background_updates_when_location_background_mode_present() throws {
+        // WHEN
+        locationManager = try makeLocationManager(hasLocationBackgroundMode: true)
+
+        // THEN
+        XCTAssertTrue(mockLocationManager.allowsBackgroundLocationUpdates)
+    }
+
+    func test_startGeofenceMonitoring_syncs_when_location_background_mode_present() async throws {
+        // GIVEN
+        KlaviyoLocationTestUtils.setupTestEnvironment(apiKey: "ABC123")
+        locationManager = try makeLocationManager(hasLocationBackgroundMode: true)
+
+        // WHEN
+        await locationManager.startGeofenceMonitoring()
+
+        // THEN
+        XCTAssertEqual(locationManager.syncGeofencesCallCount, 1)
+        XCTAssertFalse(mockLocationManager.monitoredRegions.isEmpty)
+        XCTAssertFalse(locationManager.hasLoggedMissingBackgroundMode)
+    }
+
+    func test_init_does_not_enable_background_updates_when_location_background_mode_missing() throws {
+        // WHEN
+        locationManager = try makeLocationManager(hasLocationBackgroundMode: false)
+
+        // THEN
+        XCTAssertFalse(mockLocationManager.allowsBackgroundLocationUpdatesWasSet)
+    }
+
+    func test_startGeofenceMonitoring_is_logged_noop_when_location_background_mode_missing() async throws {
+        // GIVEN
+        KlaviyoLocationTestUtils.setupTestEnvironment(apiKey: "ABC123")
+        locationManager = try makeLocationManager(hasLocationBackgroundMode: false)
+        let staleKlaviyoRegion = CLCircularRegion(
+            center: CLLocationCoordinate2D(latitude: 0, longitude: 0),
+            radius: 100,
+            identifier: "_k:ABC123:stale-uuid"
+        )
+        mockLocationManager.monitoredRegions = [staleKlaviyoRegion]
+
+        // WHEN
+        await locationManager.startGeofenceMonitoring()
+        await locationManager.startGeofenceMonitoring()
+
+        // THEN
+        XCTAssertEqual(locationManager.syncGeofencesCallCount, 0)
+        XCTAssertTrue(mockLocationManager.monitoredRegions.isEmpty)
+        XCTAssertTrue(mockLocationManager.stoppedRegions.contains(staleKlaviyoRegion))
+        XCTAssertFalse(mockLocationManager.allowsBackgroundLocationUpdatesWasSet)
+        XCTAssertTrue(locationManager.hasLoggedMissingBackgroundMode)
+    }
+
     // MARK: - Klaviyo Geofence Isolation Tests
 
     func test_syncGeofences_only_removes_klaviyo_geofences() async throws {
@@ -321,7 +387,11 @@ final class KlaviyoLocationManagerTests: XCTestCase {
 private final class MockLocationManager: LocationManagerProtocol {
     var location: CLLocation?
     var delegate: CLLocationManagerDelegate?
-    var allowsBackgroundLocationUpdates: Bool = false
+    var allowsBackgroundLocationUpdatesWasSet = false
+    var allowsBackgroundLocationUpdates: Bool = false {
+        didSet { allowsBackgroundLocationUpdatesWasSet = true }
+    }
+
     var currentAuthorizationStatus: CLAuthorizationStatus = .notDetermined
     var monitoredRegions: Set<CLRegion> = []
     var onAuthorizationChange: ((CLAuthorizationStatus) -> Void)?

@@ -17,6 +17,7 @@ class KlaviyoLocationManager: NSObject {
     private var locationManager: LocationManagerProtocol
     private var apiKeyCancellable: AnyCancellable?
     private var lifecycleCancellable: AnyCancellable?
+    private(set) var hasLoggedMissingBackgroundMode = false
     let cooldownTracker = GeofenceCooldownTracker()
     var geofenceService: GeofenceServiceProvider
 
@@ -26,11 +27,24 @@ class KlaviyoLocationManager: NSObject {
 
         super.init()
         self.locationManager.delegate = self
-        self.locationManager.allowsBackgroundLocationUpdates = true
+        if environment.hasLocationBackgroundMode() {
+            self.locationManager.allowsBackgroundLocationUpdates = true
+        }
     }
 
     @MainActor
     func startGeofenceMonitoring() async {
+        guard environment.hasLocationBackgroundMode() else {
+            if !hasLoggedMissingBackgroundMode {
+                hasLoggedMissingBackgroundMode = true
+                if #available(iOS 14.0, *) {
+                    Logger.geoservices.error("Geofencing is disabled: the app's Info.plist does not list '\(Bundle.BackgroundModes.location, privacy: .public)' under '\(Bundle.BackgroundModes.infoPlistKey, privacy: .public)'. Add it to enable geofencing.")
+                }
+            }
+            await stopGeofenceMonitoring()
+            return
+        }
+
         guard environment.getLocationAuthorizationStatus() == .authorizedAlways else {
             if #available(iOS 14.0, *) {
                 Logger.geoservices.warning("App does not have 'authorizedAlways' permission to access the user's location")
