@@ -3,8 +3,8 @@
 //  klaviyo-swift-sdk
 //
 
+@testable import KlaviyoCore
 @testable import KlaviyoForms
-import KlaviyoCore
 import UIKit
 import WebKit
 import XCTest
@@ -29,8 +29,15 @@ final class IAFPresentationManagerAlertRetryTests: XCTestCase {
     private let alert = UIAlertController(title: nil, message: nil, preferredStyle: .alert)
     private let hostController = UIViewController()
 
+    override class func setUp() {
+        super.setUp()
+        registerWithUIKitServicesOnMain()
+    }
+
     override func setUp() async throws {
         try await super.setUp()
+        environment = KlaviyoEnvironment.test()
+        resetPresentationManagerStores()
         isAlertShown = true
         topLookups = 0
         presentCount = 0
@@ -46,8 +53,9 @@ final class IAFPresentationManagerAlertRetryTests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        manager.dismissForm()
+        manager.destroyWebviewAndListeners()
         manager = nil
+        resetPresentationManagerStores()
         try await super.tearDown()
     }
 
@@ -80,6 +88,31 @@ final class IAFPresentationManagerAlertRetryTests: XCTestCase {
         manager.dismissForm()
         isAlertShown = false
         try await settle()
+        XCTAssertEqual(presentCount, 0)
+    }
+
+    func testFlexibleRequestDuringAlertCancelsFullscreenRetry() async throws {
+        requestFullscreenForm()
+        manager.handleFormEvent(.present(withLayout: FormLayout(position: .bottom)))
+        isAlertShown = false
+        try await settle()
+        XCTAssertEqual(presentCount, 0)
+    }
+
+    func testAPIKeyChangeDuringAlertCancelsRetry() async throws {
+        manager.indexHtmlFileUrl = try XCTUnwrap(
+            Bundle.module.url(forResource: "IAFUnitTest", withExtension: "html")
+        )
+        manager.makeViewController = { InertWebViewController(hosting: $0) }
+        manager.fetchInitialAuthToken = { _ in nil }
+        SDKConfigStore.shared.update(KlaviyoConfig(apiKey: "new-key"))
+
+        requestFullscreenForm()
+        manager.restartFormsSession()
+        await assertEventually { self.manager.viewModel?.apiKey == "new-key" }
+        isAlertShown = false
+        try await settle()
+        XCTAssertNotNil(manager.viewController)
         XCTAssertEqual(presentCount, 0)
     }
 
