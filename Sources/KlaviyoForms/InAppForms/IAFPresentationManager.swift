@@ -711,6 +711,8 @@ class IAFPresentationManager {
     // MARK: - View Lifecycle
 
     private func presentForm(layout: FormLayout?) {
+        // The newest request replaces any pending retry, which could otherwise present the form again.
+        cancelDelayedPresentation()
         guard let viewController else {
             if #available(iOS 14.0, *) {
                 Logger.webViewLogger.warning("KlaviyoWebViewController is nil; ignoring `presentForm()` request")
@@ -720,7 +722,6 @@ class IAFPresentationManager {
 
         if let layout, layout.position != .fullscreen {
             // Flexible form: use window manager
-            cancelDelayedPresentation()
             InAppWindowManager.shared.present(viewController: viewController, layout: layout)
         } else {
             // Fullscreen form: use modal presentation
@@ -743,8 +744,6 @@ class IAFPresentationManager {
             }
 
             // We'll recursively call `presentForm()` after a short delay.
-            // Cancel any in-flight delayed task before starting a new one.
-            cancelDelayedPresentation()
             let delay = UInt64(alertRetryDelay * 1_000_000_000)
             delayedPresentationTask = Task { @MainActor [weak self] in
                 try? await Task.sleep(nanoseconds: delay)

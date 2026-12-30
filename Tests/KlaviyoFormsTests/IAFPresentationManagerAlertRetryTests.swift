@@ -83,6 +83,15 @@ final class IAFPresentationManagerAlertRetryTests: XCTestCase {
         XCTAssertEqual(presentCount, 1)
     }
 
+    func testRequestAfterAlertClosesCancelsPendingRetry() async throws {
+        requestFullscreenForm()
+        isAlertShown = false
+        requestFullscreenForm()
+        XCTAssertEqual(presentCount, 1)
+        try await settle()
+        XCTAssertEqual(presentCount, 1)
+    }
+
     func testDismissDuringAlertCancelsRetry() async throws {
         requestFullscreenForm()
         manager.dismissForm()
@@ -106,12 +115,14 @@ final class IAFPresentationManagerAlertRetryTests: XCTestCase {
         manager.makeViewController = { InertWebViewController(hosting: $0) }
         manager.fetchInitialAuthToken = { _ in nil }
         SDKConfigStore.shared.update(KlaviyoConfig(apiKey: "new-key"))
+        // Long enough for the new webview to exist when a retry that was not cancelled fires.
+        manager.alertRetryDelay = 1
 
         requestFullscreenForm()
         manager.restartFormsSession()
         await assertEventually { self.manager.viewModel?.apiKey == "new-key" }
         isAlertShown = false
-        try await settle()
+        try await settle(for: 1.5)
         XCTAssertNotNil(manager.viewController)
         XCTAssertEqual(presentCount, 0)
     }
@@ -122,8 +133,8 @@ final class IAFPresentationManagerAlertRetryTests: XCTestCase {
         manager.handleFormEvent(.present(withLayout: FormLayout(position: .fullscreen)))
     }
 
-    private func settle() async throws {
-        try await Task.sleep(nanoseconds: UInt64(Self.settleTime * 1_000_000_000))
+    private func settle(for duration: TimeInterval = settleTime) async throws {
+        try await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
     }
 }
 
