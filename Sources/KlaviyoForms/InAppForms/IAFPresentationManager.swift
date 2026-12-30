@@ -76,6 +76,19 @@ class IAFPresentationManager {
         KlaviyoWebViewController(viewModel: viewModel)
     }
 
+    /// Returns the view controller a fullscreen form is presented over.
+    var topViewControllerProvider: () -> UIViewController? = {
+        UIApplication.shared.topMostViewController
+    }
+
+    /// Presents a fullscreen form modally over `presenter`.
+    var presentModally: (_ presenter: UIViewController, _ form: UIViewController) -> Void = { presenter, form in
+        presenter.present(form, animated: false, completion: nil)
+    }
+
+    /// Seconds to wait before retrying a fullscreen presentation that an alert blocked.
+    var alertRetryDelay: TimeInterval = 2
+
     lazy var indexHtmlFileUrl: URL? = {
         do {
             return try ResourceLoader.getResourceUrl(path: "InAppFormsTemplate", type: "html")
@@ -586,6 +599,7 @@ class IAFPresentationManager {
 
     /// Dismisses and re-initializes the In-App Form when the public API key changes.
     private func handleAPIKeyChange(apiKey: String, configuration: InAppFormsConfig, assetSource: String?) async {
+        cancelDelayedPresentation()
         destroyWebView()
         stopFormEventListening()
         lifecycleObserver?.stopObserving()
@@ -697,6 +711,8 @@ class IAFPresentationManager {
     // MARK: - View Lifecycle
 
     private func presentForm(layout: FormLayout?) {
+        // The newest request replaces any pending retry, which could otherwise present the form again.
+        cancelDelayedPresentation()
         guard let viewController else {
             if #available(iOS 14.0, *) {
                 Logger.webViewLogger.warning("KlaviyoWebViewController is nil; ignoring `presentForm()` request")
@@ -706,8 +722,6 @@ class IAFPresentationManager {
 
         if let layout, layout.position != .fullscreen {
             // Flexible form: use window manager
-            delayedPresentationTask?.cancel()
-            delayedPresentationTask = nil
             InAppWindowManager.shared.present(viewController: viewController, layout: layout)
         } else {
             // Fullscreen form: use modal presentation
@@ -716,7 +730,7 @@ class IAFPresentationManager {
     }
 
     private func presentFormAsModal(viewController: KlaviyoWebViewController) {
-        guard let topController = UIApplication.shared.topMostViewController else {
+        guard let topController = topViewControllerProvider() else {
             if #available(iOS 14.0, *) {
                 Logger.webViewLogger.warning("Unable to access topMostViewController; ignoring `presentForm()` request.")
             }
@@ -730,11 +744,11 @@ class IAFPresentationManager {
             }
 
             // We'll recursively call `presentForm()` after a short delay.
-            // Cancel any in-flight delayed task before starting a new one.
-            delayedPresentationTask?.cancel()
-            delayedPresentationTask = Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 2_000_000_000)
-                try? Task.checkCancellation()
+            let delay = UInt64(alertRetryDelay * 1_000_000_000)
+            delayedPresentationTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: delay)
+                // A cancelled task wakes early; a newer request or a dismissal replaced it, so stop.
+                guard !Task.isCancelled, let self else { return }
                 self.presentForm(layout: nil)
             }
         } else {
@@ -743,12 +757,13 @@ class IAFPresentationManager {
                     Logger.webViewLogger.warning("In-App Form is already being presented; ignoring request")
                 }
             } else {
-                topController.present(viewController, animated: false, completion: nil)
+                presentModally(topController, viewController)
             }
         }
     }
 
     func dismissForm() {
+        cancelDelayedPresentation()
         guard let viewController else { return }
         performDismiss(viewController: viewController)
     }
@@ -767,6 +782,12 @@ class IAFPresentationManager {
 
         self.viewController = nil
         viewModel = nil
+    }
+
+    /// Cancels a pending alert-blocked presentation retry, so it never presents the form.
+    private func cancelDelayedPresentation() {
+        delayedPresentationTask?.cancel()
+        delayedPresentationTask = nil
     }
 
     private func performDismiss(viewController: KlaviyoWebViewController) {
@@ -790,8 +811,7 @@ class IAFPresentationManager {
         profileEventsTask?.cancel()
         profileEventsTask = nil
         stopFormEventListening()
-        delayedPresentationTask?.cancel()
-        delayedPresentationTask = nil
+        cancelDelayedPresentation()
         destroyWebView()
     }
 
